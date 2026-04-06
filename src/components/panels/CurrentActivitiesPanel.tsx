@@ -28,7 +28,7 @@ export function CurrentActivitiesPanel({ timeline }: CurrentActivitiesPanelProps
   const phase = timeline.currentPhase;
 
   return (
-    <PanelFrame title={t("activityDetail.title")} icon="⚡" accentColor="var(--accent-cyan)">
+    <PanelFrame title={t("currentActivities.title")} icon="⚡" accentColor="var(--accent-cyan)">
       <div aria-live="polite" aria-atomic="true">
       {!activity ? (
         <div

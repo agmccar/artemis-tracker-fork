@@ -68,7 +68,7 @@ export function BottomBar({ milestones, lastUpdate }: BottomBarProps) {
         alignItems: "center",
         flexWrap: "wrap",
         height: "100%",
-        padding: "0 10px",
+        padding: "0 6px",
         background: "var(--bg-secondary)",
         gap: 8,
       }}
@@ -79,7 +79,7 @@ export function BottomBar({ milestones, lastUpdate }: BottomBarProps) {
           onClick={handleSwitchToLive}
           aria-pressed={isLive}
           style={{
-            padding: "2px 10px",
+            padding: "2px 8px",
             borderRadius: 3,
             border: isLive
               ? "1px solid var(--accent-red)"
@@ -99,7 +99,7 @@ export function BottomBar({ milestones, lastUpdate }: BottomBarProps) {
           onClick={isLive ? handleSwitchToSim : undefined}
           aria-pressed={!isLive}
           style={{
-            padding: "2px 10px",
+            padding: "2px 8px",
             borderRadius: 3,
             border: !isLive
               ? "1px solid var(--accent-cyan)"

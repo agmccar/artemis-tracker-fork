@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, memo, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { TopBar } from "./TopBar";
 import { BottomBar } from "./BottomBar";
 import { OrbitMapPanel } from "./panels/OrbitMapPanel";
@@ -15,12 +16,28 @@ import { UpcomingPanel } from "./panels/UpcomingPanel";
 import { MilestonesPanel } from "./panels/MilestonesPanel";
 import { SolarPanel } from "./panels/SolarPanel";
 import { DeltaVPanel } from "./panels/DeltaVPanel";
-// Co2Panel removed — simulated data, not live telemetry
 import { StationSchedulePanel } from "./panels/StationSchedulePanel";
 import { DsnBandwidthPanel } from "./panels/DsnBandwidthPanel";
-// ThermalPanel removed — estimated model, not live telemetry
 import { BuyMeACoffee } from "./BuyMeACoffee";
-// ChangelogModal is rendered in BottomBar — not here to avoid double-mount
+import { PanelVisibilityModal } from "./modals/PanelVisibilityModal";
+import {
+  PANEL_DEFINITIONS,
+  isTypingTarget,
+  type PanelColumn,
+  type PanelId,
+} from "@/lib/panel-visibility";
+import { type TopBarItemId } from "@/lib/topbar-visibility";
+import {
+  deletePreset,
+  getSnapshotForPresetId,
+  listPresetOptions,
+  readStoredPresetsState,
+  saveNewPreset,
+  setActivePresetId,
+  writeStoredPresetsState,
+  type DashboardLayoutSnapshot,
+  type StoredPresetsState,
+} from "@/lib/dashboard-layout-presets";
 import { WakeupSongsPanel } from "./panels/WakeupSongsPanel";
 import { RcsThrusterPanel } from "./panels/RcsThrusterPanel";
 import { PanelErrorBoundary } from "./shared/PanelErrorBoundary";
@@ -28,35 +45,17 @@ import { useTelemetryStream } from "@/hooks/useTelemetryStream";
 import { useSimTelemetry } from "@/hooks/useSimTelemetry";
 import { useTimeline } from "@/hooks/useTimeline";
 import { MetProvider, useMetContext } from "@/context/MetContext";
-import { defaultPanelVisibility, defaultPanelColumns, isTypingTarget, type PanelId, type PanelColumn } from "@/lib/panel-visibility";
 import { lerpTelemetry } from "@/lib/telemetry/lerp";
-import { defaultTopBarVisibility, type TopBarItemId } from "@/lib/topbar-visibility";
-import {
-  readStoredPresetsState,
-  writeStoredPresetsState,
-  getSnapshotForPresetId,
-  getDefaultSnapshot,
-  listPresetOptions,
-  setActivePresetId,
-  saveNewPreset,
-  deletePreset,
-  DEFAULT_PRESET_ID,
-  type DashboardLayoutSnapshot,
-  type StoredPresetsState,
-} from "@/lib/dashboard-layout-presets";
-import dynamic from "next/dynamic";
-import { PanelVisibilityModal } from "./modals/PanelVisibilityModal";
 import SplashdownModal from "@/components/SplashdownModal";
 import { EdlPanel } from "./panels/EdlPanel";
+import { RecoveryShipPanel } from "./panels/RecoveryShipPanel";
+import { ReentryBanner } from "./ReentryBanner";
+import { BlackoutOverlay } from "./BlackoutOverlay";
 
-// Code-split: this chunk is only downloaded when the state actually activates.
 const StateCModal = dynamic(() => import("@/components/StateCModal"), {
   ssr: false,
   loading: () => null,
 });
-import { RecoveryShipPanel } from "./panels/RecoveryShipPanel";
-import { ReentryBanner } from "./ReentryBanner";
-import { BlackoutOverlay } from "./BlackoutOverlay";
 
 const MemoOrbitMap = memo(OrbitMapPanel);
 const MemoTimeline = memo(TimelinePanel);
@@ -81,6 +80,23 @@ const MemoMilestones = memo(MilestonesPanel);
 const MemoApollo8 = memo(Apollo8Panel);
 const MemoWakeupSongs = memo(WakeupSongsPanel);
 const MemoRcsThrusters = memo(RcsThrusterPanel);
+
+function PanelSlot({
+  visible,
+  children,
+  dataPanelId,
+}: {
+  visible: boolean;
+  children: ReactNode;
+  /** When set, responsive rules can target this panel (e.g. orbit map in left column). */
+  dataPanelId?: string;
+}) {
+  return (
+    <div data-panel-id={dataPanelId} style={{ display: visible ? undefined : "none" }}>
+      {children}
+    </div>
+  );
+}
 
 const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID ?? "";
 const BUILD_CHECK_INTERVAL = 60_000; // check every 60 seconds
@@ -240,7 +256,6 @@ function DashboardInner() {
 
   const { metMs, mode, simMetMs } = useMetContext();
 
-  // Layout / panel visibility
   const {
     panelVisibility,
     panelColumns,
@@ -369,18 +384,87 @@ function DashboardInner() {
 
   const timeline = useTimeline(metMs);
 
-  // Helper: check if a panel should render (visible AND assigned to this column)
-  const show = (id: PanelId, col: PanelColumn) =>
-    panelVisibility[id] && panelColumns[id] === col;
-
-  // Wrap a panel in an error boundary (prevents one crash from taking down the dashboard)
-  const safe = (name: string, node: React.ReactNode) => (
+  const safe = (name: string, node: ReactNode) => (
     <PanelErrorBoundary panelName={name}>{node}</PanelErrorBoundary>
   );
 
   // The override suppresses re-entry celebrations and applies a subdued theme.
   const isReentryMode =
     !stateCActive && metMs >= REENTRY_MODE_START_MS && metMs < REENTRY_MODE_END_MS;
+
+  function renderMovablePanel(id: PanelId): ReactNode {
+    switch (id) {
+      case "orbitMap":
+        return safe(
+          "Orbit Map",
+          <MemoOrbitMap
+            stateVector={stateVector}
+            moonPosition={moonPosition}
+            metMs={metMs}
+            telemetry={telemetry}
+          />,
+        );
+      case "telemetry":
+        return safe(
+          "Telemetry",
+          <MemoTelemetry
+            telemetry={telemetry}
+            timeline={timeline}
+            arow={mode === "LIVE" ? arow : null}
+          />,
+        );
+      case "rcsThrusters":
+        return safe("RCS Thrusters", <MemoRcsThrusters arow={mode === "LIVE" ? arow : null} />);
+      case "dsn":
+        return safe("DSN", <MemoDsn dsn={dsnData} />);
+      case "stationSchedule":
+        return safe("Station Schedule", <MemoStationSchedule stateVector={stateVector} />);
+      case "dsnBandwidth":
+        return safe("DSN Bandwidth", <MemoDsnBandwidth dsn={dsnData} />);
+      case "solar":
+        return safe("Solar", <MemoSolar solar={solarData} />);
+      case "deltaV":
+        return safe("Delta-V", <MemoDeltaV metMs={metMs} />);
+      case "activityDetail":
+        return safe("Activity", <MemoActivity timeline={timeline} metMs={metMs} />);
+      case "nextMilestone":
+        return safe("Next Milestone", <MemoNextMilestone timeline={timeline} metMs={metMs} />);
+      case "liveStream":
+        return safe("Live Stream", <LiveStreamPanel />);
+      case "apollo8":
+        return safe("Apollo 8", <MemoApollo8 metMs={metMs} />);
+      case "wakeupSongs":
+        return safe("Wake-Up Songs", <MemoWakeupSongs />);
+      case "currentActivities":
+        return safe("Activities", <MemoCurrentActivities timeline={timeline} />);
+      case "upcoming":
+        return safe("Upcoming", <MemoUpcoming timeline={timeline} metMs={metMs} />);
+      case "milestones":
+        return safe("Milestones", <MemoMilestones timeline={timeline} metMs={metMs} />);
+      case "timeline":
+        return null;
+      default: {
+        const _exhaustive: never = id;
+        return _exhaustive;
+      }
+    }
+  }
+
+  function columnPanels(col: PanelColumn): ReactNode {
+    return PANEL_DEFINITIONS.map((row) => {
+      if (row.id === "timeline") return null;
+      if (panelColumns[row.id] !== col) return null;
+      return (
+        <PanelSlot
+          key={row.id}
+          visible={panelVisibility[row.id]}
+          dataPanelId={row.id === "orbitMap" ? "orbitMap" : undefined}
+        >
+          {renderMovablePanel(row.id)}
+        </PanelSlot>
+      );
+    });
+  }
 
   return (
     <div
@@ -403,27 +487,12 @@ function DashboardInner() {
         />
         {isReentryMode && <ReentryBanner metMs={metMs} />}
       </div>
-      <div className="dashboard-left">
-        {show("orbitMap", "left") && safe("Orbit Map", <MemoOrbitMap stateVector={stateVector} moonPosition={moonPosition} metMs={metMs} telemetry={telemetry} />)}
-        {show("telemetry", "left") && safe("Telemetry", <MemoTelemetry telemetry={telemetry} timeline={timeline} arow={mode === "LIVE" ? arow : null} />)}
-        {show("rcsThrusters", "left") && safe("RCS Thrusters", <MemoRcsThrusters arow={mode === "LIVE" ? arow : null} />)}
-        {show("dsn", "left") && safe("DSN", <MemoDsn dsn={dsnData} />)}
-        {show("stationSchedule", "left") && safe("Station Schedule", <MemoStationSchedule stateVector={stateVector} />)}
-        {show("dsnBandwidth", "left") && safe("DSN Bandwidth", <MemoDsnBandwidth dsn={dsnData} />)}
-        {show("solar", "left") && safe("Solar", <MemoSolar solar={solarData} />)}
-        {show("deltaV", "left") && safe("Delta-V", <MemoDeltaV metMs={metMs} />)}
-        {show("activityDetail", "left") && safe("Activity", <MemoActivity timeline={timeline} metMs={metMs} />)}
-        {show("nextMilestone", "left") && safe("Next Milestone", <MemoNextMilestone timeline={timeline} metMs={metMs} />)}
-        {show("liveStream", "left") && safe("Live Stream", <LiveStreamPanel />)}
-        {show("apollo8", "left") && safe("Apollo 8", <MemoApollo8 metMs={metMs} />)}
-        {show("wakeupSongs", "left") && safe("Wake-Up Songs", <MemoWakeupSongs />)}
-        {show("currentActivities", "left") && safe("Activities", <MemoCurrentActivities timeline={timeline} />)}
-        {show("upcoming", "left") && safe("Upcoming", <MemoUpcoming timeline={timeline} metMs={metMs} />)}
-        {show("milestones", "left") && safe("Milestones", <MemoMilestones timeline={timeline} metMs={metMs} />)}
-      </div>
-      <div className="dashboard-timeline">
-        {panelVisibility.timeline && safe("Timeline", <MemoTimeline metMs={metMs} timeline={timeline} />)}
-      </div>
+      <div className="dashboard-left">{columnPanels("left")}</div>
+      {panelVisibility.timeline && (
+        <div className="dashboard-timeline">
+          {safe("Timeline", <MemoTimeline metMs={metMs} timeline={timeline} />)}
+        </div>
+      )}
       <div className="dashboard-center">
         {isReentryMode && (
           <>
@@ -434,41 +503,9 @@ function DashboardInner() {
             {safe("Recovery Ship", <MemoRecoveryShip />)}
           </>
         )}
-        {show("orbitMap", "center") && safe("Orbit Map", <MemoOrbitMap stateVector={stateVector} moonPosition={moonPosition} metMs={metMs} telemetry={telemetry} />)}
-        {show("telemetry", "center") && safe("Telemetry", <MemoTelemetry telemetry={telemetry} timeline={timeline} arow={mode === "LIVE" ? arow : null} />)}
-        {show("rcsThrusters", "center") && safe("RCS Thrusters", <MemoRcsThrusters arow={mode === "LIVE" ? arow : null} />)}
-        {show("dsn", "center") && safe("DSN", <MemoDsn dsn={dsnData} />)}
-        {show("stationSchedule", "center") && safe("Station Schedule", <MemoStationSchedule stateVector={stateVector} />)}
-        {show("dsnBandwidth", "center") && safe("DSN Bandwidth", <MemoDsnBandwidth dsn={dsnData} />)}
-        {show("solar", "center") && safe("Solar", <MemoSolar solar={solarData} />)}
-        {show("deltaV", "center") && safe("Delta-V", <MemoDeltaV metMs={metMs} />)}
-        {show("activityDetail", "center") && safe("Activity", <MemoActivity timeline={timeline} metMs={metMs} />)}
-        {show("nextMilestone", "center") && safe("Next Milestone", <MemoNextMilestone timeline={timeline} metMs={metMs} />)}
-        {show("liveStream", "center") && safe("Live Stream", <LiveStreamPanel />)}
-        {show("apollo8", "center") && safe("Apollo 8", <MemoApollo8 metMs={metMs} />)}
-        {show("wakeupSongs", "center") && safe("Wake-Up Songs", <MemoWakeupSongs />)}
-        {show("currentActivities", "center") && safe("Activities", <MemoCurrentActivities timeline={timeline} />)}
-        {show("upcoming", "center") && safe("Upcoming", <MemoUpcoming timeline={timeline} metMs={metMs} />)}
-        {show("milestones", "center") && safe("Milestones", <MemoMilestones timeline={timeline} metMs={metMs} />)}
+        {columnPanels("center")}
       </div>
-      <div className="dashboard-right">
-        {show("orbitMap", "right") && safe("Orbit Map", <MemoOrbitMap stateVector={stateVector} moonPosition={moonPosition} metMs={metMs} telemetry={telemetry} />)}
-        {show("telemetry", "right") && safe("Telemetry", <MemoTelemetry telemetry={telemetry} timeline={timeline} arow={mode === "LIVE" ? arow : null} />)}
-        {show("rcsThrusters", "right") && safe("RCS Thrusters", <MemoRcsThrusters arow={mode === "LIVE" ? arow : null} />)}
-        {show("dsn", "right") && safe("DSN", <MemoDsn dsn={dsnData} />)}
-        {show("stationSchedule", "right") && safe("Station Schedule", <MemoStationSchedule stateVector={stateVector} />)}
-        {show("dsnBandwidth", "right") && safe("DSN Bandwidth", <MemoDsnBandwidth dsn={dsnData} />)}
-        {show("solar", "right") && safe("Solar", <MemoSolar solar={solarData} />)}
-        {show("deltaV", "right") && safe("Delta-V", <MemoDeltaV metMs={metMs} />)}
-        {show("activityDetail", "right") && safe("Activity", <MemoActivity timeline={timeline} metMs={metMs} />)}
-        {show("nextMilestone", "right") && safe("Next Milestone", <MemoNextMilestone timeline={timeline} metMs={metMs} />)}
-        {show("liveStream", "right") && safe("Live Stream", <LiveStreamPanel />)}
-        {show("apollo8", "right") && safe("Apollo 8", <MemoApollo8 metMs={metMs} />)}
-        {show("wakeupSongs", "right") && safe("Wake-Up Songs", <MemoWakeupSongs />)}
-        {show("currentActivities", "right") && safe("Activities", <MemoCurrentActivities timeline={timeline} />)}
-        {show("upcoming", "right") && safe("Upcoming", <MemoUpcoming timeline={timeline} metMs={metMs} />)}
-        {show("milestones", "right") && safe("Milestones", <MemoMilestones timeline={timeline} metMs={metMs} />)}
-      </div>
+      <div className="dashboard-right">{columnPanels("right")}</div>
       <div className="dashboard-bottombar">
         <BottomBar milestones={timeline.raw?.milestones ?? []} lastUpdate={lastUpdate} />
       </div>
@@ -519,18 +556,18 @@ function DashboardInner() {
         columns={panelColumns}
         onColumnChange={handleColumnChange}
       />
-        <SplashdownModal
-          isOpen={showSplashdown && !stateCActive}
-          onDismiss={handleDismissSplashdown}
-          metMs={metMs}
+      <SplashdownModal
+        isOpen={showSplashdown && !stateCActive}
+        onDismiss={handleDismissSplashdown}
+        metMs={metMs}
+      />
+      {stateCActive && (
+        <StateCModal
+          isOpen={showStateC}
+          triggeredAt={stateCTriggeredAt}
+          onDismiss={handleDismissStateC}
         />
-        {stateCActive && (
-          <StateCModal
-            isOpen={showStateC}
-            triggeredAt={stateCTriggeredAt}
-            onDismiss={handleDismissStateC}
-          />
-        )}
+      )}
     </div>
   );
 }

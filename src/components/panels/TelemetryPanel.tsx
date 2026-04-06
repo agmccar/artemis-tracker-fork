@@ -270,49 +270,11 @@ export function TelemetryPanel({ telemetry, timeline, arow }: TelemetryPanelProp
         );
       })()}
 
-      <TelemSection label={tr("panels.solarArrays")} />
-      {(["saw1", "saw2", "saw3", "saw4"] as const).map((k, i) => {
-        const eff = computeSawEfficiency(arow?.sawGimbals ?? null, arow?.sawAngles ?? null, k);
-        const g = arow?.sawGimbals?.[k];
-        return (
-          <div key={k} className="telem-row" style={{ flexDirection: "column", gap: 2, alignItems: "stretch" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <span className="telem-label">{tr("telemetry.saw")} {i + 1}</span>
-              <span className="telem-value" style={{ minWidth: 130 }}>
-                {g ? (
-                  <>
-                    <span title="Inner Gimbal — rotation around the boom axis" style={{ cursor: "help", borderBottom: "1px dotted var(--text-dim)" }}>IG</span>
-                    {" "}{fmtDeg(g.ig)}
-                    {"  "}
-                    <span title="Outer Gimbal — tilt toward/away from the sun" style={{ cursor: "help", borderBottom: "1px dotted var(--text-dim)" }}>OG</span>
-                    {" "}{fmtDeg(g.og)}
-                  </>
-                ) : arow?.sawAngles ? fmtDeg(arow.sawAngles[k]) : "—"}
-              </span>
-            </div>
-            <SawEfficiencyBar efficiency={eff} />
-          </div>
-        );
-      })}
-
-      {/* Solar power estimate — 11.2 kW nominal ESM output × average SAW efficiency */}
-      {arow && (arow.sawGimbals || arow.sawAngles) && (() => {
-        const NOMINAL_KW = 11.2;
-        let totalEff = 0;
-        for (const k of ["saw1", "saw2", "saw3", "saw4"] as const) {
-          totalEff += computeSawEfficiency(arow.sawGimbals, arow.sawAngles, k);
-        }
-        const avgEff = totalEff / 4;
-        const powerKw = NOMINAL_KW * avgEff;
-        const color = avgEff > 0.7 ? "var(--accent-green)" : avgEff > 0.4 ? "var(--accent-yellow)" : "var(--accent-red)";
-        return (
-          <TelemRow
-            label={tr("telemetry.solarPower")}
-            value={`~${powerKw.toFixed(1)} kW`}
-            sparkline={<span style={{ fontSize: 7, color, fontWeight: 700 }}>{Math.round(avgEff * 100)}% eff</span>}
-          />
-        );
-      })()}
+      {/* <TelemSection label={tr("panels.solarArrays")} />
+      <TelemRow label="SAW 1" value={arow?.sawAngles ? fmtDeg(arow.sawAngles.saw1) : "—"} />
+      <TelemRow label="SAW 2" value={arow?.sawAngles ? fmtDeg(arow.sawAngles.saw2) : "—"} />
+      <TelemRow label="SAW 3" value={arow?.sawAngles ? fmtDeg(arow.sawAngles.saw3) : "—"} />
+      <TelemRow label="SAW 4" value={arow?.sawAngles ? fmtDeg(arow.sawAngles.saw4) : "—"} />
 
       <TelemSection label={tr("panels.commLink")} />
       <TelemRow
@@ -334,8 +296,8 @@ export function TelemetryPanel({ telemetry, timeline, arow }: TelemetryPanelProp
       />
       <TelemRow
         label={tr("telemetry.mode")}
-        value={arow ? decodeSpacecraftMode(arow.spacecraftMode, tr) : "—"}
-      />
+        value={arow ? `0x${arow.spacecraftMode.toUpperCase()}` : "—"}
+      /> */}
 
       </div>
     </PanelFrame>

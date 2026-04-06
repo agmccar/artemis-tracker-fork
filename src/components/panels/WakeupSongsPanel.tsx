@@ -5,10 +5,13 @@ import { WAKEUP_SONGS, type WakeupSong } from "@/lib/wakeup-songs";
 import { useLocale } from "@/context/LocaleContext";
 
 export function WakeupSongsPanel() {
-  const { t } = useLocale();
-  const title = t("wakeupSongs.title");
-  const subtitle = t("wakeupSongs.subtitle");
-  const fdLabel = t("wakeupSongs.flightDay");
+  const { locale, t } = useLocale();
+  const title = t("panels.wakeupSongs");
+  const subtitle =
+    locale === "fr"
+      ? "Tradition depuis Apollo — musique pour réveiller l'équipage"
+      : "A tradition since Apollo — music to wake the crew";
+  const fdLabel = locale === "fr" ? "JV" : "FD";
 
   // Merge static songs with runtime additions from admin API
   const [allSongs, setAllSongs] = useState<WakeupSong[]>([...WAKEUP_SONGS]);

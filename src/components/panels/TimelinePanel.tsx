@@ -290,7 +290,7 @@ export function TimelinePanel({ metMs, timeline }: TimelinePanelProps) {
       // Label
       if (bw > 40) {
         ctx.fillStyle = "rgba(255,255,255,0.8)";
-        ctx.font = `9px ${FONT}`;
+        ctx.font = `12px ${FONT}`;
         ctx.save();
         ctx.beginPath();
         ctx.rect(x1 + 2, crewY, bw - 4, crewH);

@@ -1,5 +1,6 @@
 "use client";
 import { PanelFrame } from "@/components/shared/PanelFrame";
+import { dsnStationFlag } from "@/lib/dsn-stations";
 import type { DsnStatus, DsnDish } from "@/lib/types";
 import { useLocale } from "@/context/LocaleContext";
 import { useMetContext } from "@/context/MetContext";
@@ -36,6 +37,7 @@ function DishCard({ dish }: { dish: DsnDish }) {
   const { t } = useLocale();
   const { speedUnit } = useMetContext();
   const hasSignal = dish.downlinkActive || dish.uplinkActive;
+  const stationFlag = dsnStationFlag(dish.station);
 
   return (
     <div
@@ -72,8 +74,22 @@ function DishCard({ dish }: { dish: DsnDish }) {
         >
           {dish.dish}
         </span>
-        <span style={{ fontSize: 9, color: "var(--text-dim)", marginLeft: "auto" }}>
-          {dish.station === "gdscc" ? "🇺🇸" : dish.station === "mdscc" ? "🇪🇸" : dish.station === "cdscc" ? "🇦🇺" : ""} {dish.stationName}
+        <span
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+            marginLeft: "auto",
+            fontSize: 9,
+            color: "var(--text-dim)",
+          }}
+        >
+          {stationFlag ? (
+            <span style={{ fontSize: 11, lineHeight: 1 }} aria-hidden="true">
+              {stationFlag}
+            </span>
+          ) : null}
+          <span>{dish.stationName}</span>
         </span>
       </div>
 

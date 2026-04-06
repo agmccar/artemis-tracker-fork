@@ -8,6 +8,7 @@ import { CrewModal } from "./modals/CrewModal";
 import { SpacecraftModal } from "./modals/SpacecraftModal";
 import { useMetContext } from "@/context/MetContext";
 import { useLocale } from "@/context/LocaleContext";
+import { type TopBarItemId } from "@/lib/topbar-visibility";
 
 function formatNumber(n: number): string {
   return Math.round(n).toLocaleString();
@@ -52,9 +53,9 @@ interface TopBarProps {
   reconnecting: boolean;
   lastUpdate: number | null;
   visitorCount: number;
-  /** Per-item visibility — passed through but not yet wired to rendering */
-  barVisibility?: Record<string, boolean>;
-  /** Hide the "Next" chicklet (e.g. during EDL mode when the banner covers it) */
+  /** Show/hide for each header control (panel menu, M key). */
+  barVisibility: Record<TopBarItemId, boolean>;
+  /** Hide the "Next" chicklet (e.g. during EDL/reentry when the banner covers it) */
   hideNextEvent?: boolean;
 }
 
@@ -65,7 +66,7 @@ const pillStyle: React.CSSProperties = {
   background: "var(--bg-panel)",
   border: "1px solid var(--border-panel)",
   borderRadius: 4,
-  padding: "3px 10px",
+  padding: "2px 8px",
   height: 32,
   flexShrink: 0,
 };
@@ -97,7 +98,7 @@ const infoButtonStyle: React.CSSProperties = {
   background: "var(--bg-panel)",
   border: "1px solid var(--border-panel)",
   borderRadius: 4,
-  padding: "3px 10px",
+  padding: "2px 8px",
   height: 32,
   fontSize: 9,
   fontWeight: 700,
@@ -109,10 +110,18 @@ const infoButtonStyle: React.CSSProperties = {
   transition: "color 0.15s, border-color 0.15s",
 };
 
-export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnecting, lastUpdate, visitorCount, barVisibility, hideNextEvent }: TopBarProps) {
-  // Helper: check if a topbar item should be shown
-  const vis = (id: string) => !barVisibility || barVisibility[id] !== false;
-
+export function TopBar({
+  metMs,
+  telemetry,
+  dsn,
+  timeline,
+  connected: _connected,
+  reconnecting,
+  lastUpdate,
+  visitorCount,
+  barVisibility: v,
+  hideNextEvent,
+}: TopBarProps) {
   // Poll toilet status from admin API (avoids needing a rebuild to toggle)
   const [toiletGo, setToiletGo] = useState(true);
   useEffect(() => {
@@ -130,6 +139,7 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
     const id = setInterval(poll, 30000); // check every 30s
     return () => { alive = false; clearInterval(id); };
   }, []);
+
   const [crewOpen, setCrewOpen] = useState(false);
   const [vehicleOpen, setVehicleOpen] = useState(false);
   const { speedUnit } = useMetContext();
@@ -154,7 +164,8 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
         display: "flex",
         alignItems: "center",
         minHeight: 48,
-        padding: "0 8px",
+        height: "100%",
+        padding: "0 6px",
         gap: 6,
         background: "var(--bg-secondary)",
         overflow: "hidden",
@@ -162,7 +173,8 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
     >
       <style>{`@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }`}</style>
       {/* Title + LIVE */}
-      {vis("artemisLive") && <div className="topbar-pill" style={{ ...pillStyle, gap: 8, paddingLeft: 12, paddingRight: 12 }}>
+      {v.artemisLive && (
+      <div className="topbar-pill" style={{ ...pillStyle, gap: 8, paddingLeft: 12, paddingRight: 12 }}>
         <span
           style={{
             fontSize: 13,
@@ -226,15 +238,19 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
             {t("common.telemetryDelayed")}
           </span>
         )}
-      </div>}
+      </div>
+      )}
 
       {/* MET Clock */}
-      {vis("met") && <div className="topbar-pill" style={pillStyle}>
+      {v.met && (
+      <div className="topbar-pill" style={pillStyle}>
         <MetClock metMs={metMs} size="small" showTPlus={false} />
-      </div>}
+      </div>
+      )}
 
       {/* Phase badge */}
-      {vis("phase") && <div className="topbar-pill" style={pillStyle}>
+      {v.phase && (
+      <div className="topbar-pill" style={pillStyle}>
         <span style={labelStyle}>Phase</span>
         <span
           style={{
@@ -247,18 +263,22 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
         >
           {timeline.currentPhaseName ?? "—"}
         </span>
-      </div>}
+      </div>
+      )}
 
       {/* Flight Day */}
-      {vis("flightDay") && <div className="topbar-pill" style={pillStyle}>
+      {v.flightDay && (
+      <div className="topbar-pill" style={pillStyle}>
         <span style={labelStyle}>Day</span>
         <span style={{ ...valueStyle, color: "var(--accent-yellow)" }}>
           {flightDay}
         </span>
-      </div>}
+      </div>
+      )}
 
       {/* Comms */}
-      {vis("dsn") && <div className="topbar-pill" style={pillStyle}>
+      {v.dsn && (
+      <div className="topbar-pill" style={pillStyle}>
         <span style={labelStyle}>DSN</span>
         <span
           className={`live-dot ${commsActive ? "" : "inactive"}`}
@@ -267,10 +287,12 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
         <span style={{ fontSize: 10, color: commsActive ? "var(--accent-green)" : "var(--text-dim)" }}>
           {activeDish ? activeDish.dish : t("common.noContact")}
         </span>
-      </div>}
+      </div>
+      )}
 
       {/* Crew */}
-      {vis("crew") && <button
+      {v.crew && (
+      <button
         className="topbar-pill topbar-hide-mobile"
         onClick={() => setCrewOpen(true)}
         style={{
@@ -279,22 +301,25 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
           border: "1px solid var(--border-subtle)",
           cursor: "pointer",
           gap: 4,
-          padding: "2px 10px",
+          padding: "2px 8px",
         }}
       >
         <span style={{ fontSize: 10, letterSpacing: 1 }}>🇺🇸🇺🇸🇺🇸🇨🇦</span>
         <span style={{ ...labelStyle, fontSize: 9 }}>{t("topbar.crew")}</span>
-      </button>}
+      </button>
+      )}
 
       {/* Toilet Status */}
-      {vis("toilet") && <div className="topbar-pill" style={pillStyle} title="Toilet status — ground reported, not live telemetry">
+      {v.toilet && (
+      <div className="topbar-pill" style={pillStyle} title="Toilet status — ground reported, not live telemetry">
         <span style={labelStyle}>{t("topbar.toilet")}</span>
         <span style={{ width: 6, height: 6, borderRadius: "50%", background: toiletGo ? "var(--accent-green)" : "var(--accent-red)", display: "inline-block" }} />
         <span style={{ fontSize: 10, color: toiletGo ? "var(--accent-green)" : "var(--accent-red)", fontWeight: 700 }}>{toiletGo ? t("common.go") : t("common.inop")}</span>
-      </div>}
+      </div>
+      )}
 
       {/* Visitor counter */}
-      {vis("visitors") && visitorCount > 0 && (
+      {v.visitors && visitorCount > 0 && (
         <div className="topbar-pill topbar-hide-mobile" style={pillStyle} title={`${visitorCount} people watching`}>
           <span style={{ fontSize: 11 }}>👀</span>
           <span style={{ fontSize: 11, color: "var(--accent-cyan)", fontWeight: 700 }}>{visitorCount}</span>
@@ -302,7 +327,7 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
       )}
 
       {/* Comm Status / LOS */}
-      {vis("los") && dsn && !dsn.signalActive && (
+      {v.los && dsn && !dsn.signalActive && (
         <div className="topbar-pill" style={{ ...pillStyle, borderColor: "rgba(255,61,61,0.3)" }}>
           <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--accent-red)", display: "inline-block", animation: "pulse 1.5s infinite" }} />
           <span style={{ fontSize: 10, color: "var(--accent-red)", fontWeight: 700 }}>{t("common.los")}</span>
@@ -310,7 +335,8 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
       )}
 
       {/* Telemetry: VEL, ALT — hidden on mobile */}
-      {vis("velAlt") && <div className="topbar-pill topbar-hide-mobile" aria-live="polite" aria-atomic="true" style={{ ...pillStyle, gap: 10 }}>
+      {v.velAlt && (
+      <div className="topbar-pill topbar-hide-mobile" aria-live="polite" aria-atomic="true" style={{ ...pillStyle, gap: 10 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
           <span style={labelStyle}>{t("topbar.velocity")}</span>
           <span style={valueStyle}>
@@ -326,10 +352,12 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
           </span>
           <span style={unitStyle}>{distUnitLabel(speedUnit)}</span>
         </div>
-      </div>}
+      </div>
+      )}
 
       {/* Crew sleep countdown */}
-      {vis("sleep") && (() => {
+      {v.sleep &&
+      (() => {
         const nextSleep = timeline.raw?.activities.find(
           (a) => a.type === "sleep" && a.startMetMs > metMs
         );
@@ -346,7 +374,7 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
       })()}
 
       {/* Lunar Approach Countdown */}
-      {vis("moon") && telemetry && telemetry.moonDistKm < 100000 && (
+      {v.moon && telemetry && telemetry.moonDistKm < 100000 && (
         <div className="topbar-pill" style={{ ...pillStyle, borderColor: "rgba(180,185,190,0.3)" }}>
           <span style={labelStyle}>{t("topbar.moon")}</span>
           <span style={{ fontSize: 12, color: "#d0d4d8", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
@@ -356,7 +384,7 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
       )}
 
       {/* Signal Light-Time Delay */}
-      {vis("delay") && telemetry && telemetry.earthDistKm > 1000 && (
+      {v.delay && telemetry && telemetry.earthDistKm > 1000 && (
         <div className="topbar-pill topbar-hide-mobile" style={pillStyle} title="One-way signal travel time (speed of light)">
           <span style={labelStyle}>{t("topbar.delay")}</span>
           <span style={{ fontSize: 12, color: "#d0d4d8", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
@@ -366,7 +394,8 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
       )}
 
       {/* Info buttons */}
-      {vis("vehicle") && <button
+      {v.vehicle && (
+      <button
         className="topbar-pill topbar-hide-mobile"
         style={infoButtonStyle}
         onClick={() => setVehicleOpen(true)}
@@ -381,10 +410,11 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
         }}
       >
         {t("topbar.vehicle")}
-      </button>}
+      </button>
+      )}
 
       {/* Next event countdown */}
-      {vis("nextEvent") && !hideNextEvent && nextMilestone && countdownMs !== null && (
+      {v.nextEvent && !hideNextEvent && nextMilestone && countdownMs !== null && (
         <div className="topbar-pill" style={{ ...pillStyle, gap: 8, marginLeft: "auto", borderColor: "rgba(255,140,0,0.3)" }}>
           <span style={labelStyle}>Next</span>
           <span
