@@ -1,3 +1,13 @@
+
+# FORK OF Chad Ohman's Artemis II Mission Tracker
+If anyone is reading this, see PRs for my changes. 
+this is intended just for my personal use atm
+thanks Chad
+
+
+---ORIGINAL README FOLLOWS---
+
+
 # Artemis II Mission Tracker
 
 Real-time mission control dashboard for NASA's Artemis II crewed lunar flyby mission. Tracks Orion's position, DSN communications, crew activities, and mission milestones — all updating live.
