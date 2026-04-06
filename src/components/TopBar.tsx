@@ -7,6 +7,7 @@ import { CrewModal } from "./modals/CrewModal";
 import { SpacecraftModal } from "./modals/SpacecraftModal";
 import { useMetContext } from "@/context/MetContext";
 import { useLocale } from "@/context/LocaleContext";
+import { isTypingTarget } from "@/lib/panel-visibility";
 import { type TopBarItemId } from "@/lib/topbar-visibility";
 import { formatMiRoundedFromKm, kmhToMph } from "@/lib/units";
 
@@ -145,8 +146,25 @@ export function TopBar({
   const { speedUnit } = useMetContext();
   const { t } = useLocale();
 
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "t" && e.key !== "T") return;
+      if (isTypingTarget(e.target)) return;
+      e.preventDefault();
+      setToiletGo((v) => !v);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const isStale =
-    lastUpdate !== null && Date.now() - lastUpdate > STALE_THRESHOLD_MS;
+    lastUpdate !== null && nowMs - lastUpdate > STALE_THRESHOLD_MS;
 
   // Find the first active dish (downlink or uplink)
   const activeDish = dsn?.dishes.find((d) => d.downlinkActive || d.uplinkActive) ?? null;
@@ -318,12 +336,32 @@ export function TopBar({
       </button>
       )}
 
-      {/* Toilet Status */}
+      {/* Toilet Status (press T to toggle GO / NO-GO) */}
       {v.toilet && (
-      <div className="topbar-pill" style={pillStyle} title="Toilet status — ground reported, not live telemetry">
+      <div
+        className="topbar-pill"
+        style={pillStyle}
+        title="Toilet status — ground reported, not live telemetry. Press T to toggle GO / NO-GO."
+      >
         <span style={labelStyle}>{t("topbar.toilet")}</span>
-        <span style={{ width: 6, height: 6, borderRadius: "50%", background: toiletGo ? "var(--accent-green)" : "var(--accent-red)", display: "inline-block" }} />
-        <span style={{ fontSize: 10, color: toiletGo ? "var(--accent-green)" : "var(--accent-red)", fontWeight: 700 }}>{toiletGo ? t("common.go") : t("common.inop")}</span>
+        <span
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: "50%",
+            background: toiletGo ? "var(--accent-green)" : "var(--accent-red)",
+            display: "inline-block",
+          }}
+        />
+        <span
+          style={{
+            fontSize: 10,
+            color: toiletGo ? "var(--accent-green)" : "var(--accent-red)",
+            fontWeight: 700,
+          }}
+        >
+          {toiletGo ? t("common.go") : t("common.noGo")}
+        </span>
       </div>
       )}
 
