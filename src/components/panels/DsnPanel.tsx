@@ -4,6 +4,7 @@ import { dsnStationFlag } from "@/lib/dsn-stations";
 import type { DsnStatus, DsnDish } from "@/lib/types";
 import { useLocale } from "@/context/LocaleContext";
 import { useMetContext } from "@/context/MetContext";
+import { formatRangeMiFromKm } from "@/lib/units";
 
 interface DsnPanelProps {
   dsn: DsnStatus | null;
@@ -13,19 +14,6 @@ function fmtRate(bps: number): string {
   if (bps >= 1_000_000) return (bps / 1_000_000).toFixed(1) + " Mbps";
   if (bps >= 1_000) return (bps / 1_000).toFixed(1) + " kbps";
   return bps.toFixed(0) + " bps";
-}
-
-function fmtRange(km: number, unit: string): string {
-  let val: number;
-  let suffix: string;
-  switch (unit) {
-    case "mph": val = km * 0.621371; suffix = "mi"; break;
-    case "kn":  val = km * 0.539957; suffix = "nmi"; break;
-    default:    val = km; suffix = "km"; break;
-  }
-  if (val >= 1_000_000) return (val / 1_000_000).toFixed(2) + `M ${suffix}`;
-  if (val >= 1_000) return (val / 1_000).toFixed(1) + `k ${suffix}`;
-  return val.toFixed(0) + ` ${suffix}`;
 }
 
 function fmtRtlt(s: number): string {
@@ -156,7 +144,7 @@ function DishCard({ dish }: { dish: DsnDish }) {
             {t("dsnPanel.range").toUpperCase()}
           </span>
           <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text-primary)" }}>
-            {fmtRange(dish.rangeKm, speedUnit)}
+            {formatRangeMiFromKm(dish.rangeKm)}
           </span>
         </div>
         <div style={{ display: "flex", gap: 4, alignItems: "baseline" }}>

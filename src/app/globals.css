@@ -581,6 +581,10 @@ input[type="range"].sim-scrubber::-moz-range-thumb {
     padding: 2px 6px !important;
     height: 26px !important;
   }
+  .topbar-inner .topbar-pill.topbar-met-dual {
+    height: 32px !important;
+    padding: 0 6px !important;
+  }
   .topbar-inner .topbar-hide-mobile {
     display: none !important;
   }

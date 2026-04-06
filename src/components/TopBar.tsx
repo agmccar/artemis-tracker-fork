@@ -1,7 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
 import { MetClock } from "./shared/MetClock";
-import { formatMet } from "@/lib/met";
 import type { Telemetry, DsnStatus } from "@/lib/types";
 import type { TimelineState } from "@/hooks/useTimeline";
 import { CrewModal } from "./modals/CrewModal";
@@ -9,6 +8,7 @@ import { SpacecraftModal } from "./modals/SpacecraftModal";
 import { useMetContext } from "@/context/MetContext";
 import { useLocale } from "@/context/LocaleContext";
 import { type TopBarItemId } from "@/lib/topbar-visibility";
+import { formatMiRoundedFromKm, kmhToMph } from "@/lib/units";
 
 function formatNumber(n: number): string {
   return Math.round(n).toLocaleString();
@@ -241,10 +241,19 @@ export function TopBar({
       </div>
       )}
 
-      {/* MET Clock */}
+      {/* MET Clock (UTC + MET) */}
       {v.met && (
-      <div className="topbar-pill" style={pillStyle}>
-        <MetClock metMs={metMs} size="small" showTPlus={false} />
+      <div
+        className="topbar-pill topbar-met-dual"
+        style={{
+          ...pillStyle,
+          padding: "0 6px",
+          flexDirection: "column",
+          alignItems: "stretch",
+          justifyContent: "center",
+        }}
+      >
+        <MetClock metMs={metMs} size="small" showTPlus={false} layout="dual" />
       </div>
       )}
 
@@ -340,7 +349,13 @@ export function TopBar({
         <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
           <span style={labelStyle}>{t("topbar.velocity")}</span>
           <span style={valueStyle}>
-            {telemetry ? (speedUnit === "km/h" ? formatNumber(telemetry.speedKmH) : speedUnit === "mph" ? formatNumber(telemetry.speedKmH * 0.621371) : speedUnit === "kn" ? formatNumber(telemetry.speedKmH * 0.539957) : (telemetry.speedKmS * 1000).toFixed(1)) : "—"}
+            {telemetry
+              ? speedUnit === "km/h"
+                ? formatNumber(telemetry.speedKmH)
+                : speedUnit === "mph"
+                  ? formatNumber(kmhToMph(telemetry.speedKmH))
+                  : (telemetry.speedKmS * 1000).toFixed(1)
+              : "—"}
           </span>
           <span style={unitStyle}>{speedUnit}</span>
         </div>
@@ -348,9 +363,9 @@ export function TopBar({
         <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
           <span style={labelStyle}>{t("topbar.altitude")}</span>
           <span style={valueStyle}>
-            {telemetry ? convertDist(telemetry.altitudeKm, speedUnit) : "—"}
+            {telemetry ? formatMiRoundedFromKm(telemetry.altitudeKm) : "—"}
           </span>
-          <span style={unitStyle}>{distUnitLabel(speedUnit)}</span>
+          <span style={unitStyle}>mi</span>
         </div>
       </div>
       )}
@@ -378,7 +393,7 @@ export function TopBar({
         <div className="topbar-pill" style={{ ...pillStyle, borderColor: "rgba(180,185,190,0.3)" }}>
           <span style={labelStyle}>{t("topbar.moon")}</span>
           <span style={{ fontSize: 12, color: "#d0d4d8", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-            {convertDist(telemetry.moonDistKm, speedUnit)} {distUnitLabel(speedUnit)}
+            {formatMiRoundedFromKm(telemetry.moonDistKm)} mi
           </span>
         </div>
       )}

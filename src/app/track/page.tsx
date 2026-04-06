@@ -25,6 +25,7 @@ import {
 } from "@/lib/alpaca";
 import { useLocale } from "@/context/LocaleContext";
 import type { SsePayload } from "@/lib/types";
+import { formatMiRoundedFromKm } from "@/lib/units";
 import {
   predictVisibility,
   azToCardinal,
@@ -703,17 +704,13 @@ export default function TrackPage() {
 
             <Card label={t("track.distanceEarth")}>
               {payload
-                ? payload.telemetry.earthDistKm.toLocaleString("en-US", {
-                    maximumFractionDigits: 0,
-                  }) + " km"
+                ? `${formatMiRoundedFromKm(payload.telemetry.earthDistKm)} mi`
                 : "—"}
             </Card>
 
             <Card label={t("track.distanceMoon")}>
               {payload
-                ? payload.telemetry.moonDistKm.toLocaleString("en-US", {
-                    maximumFractionDigits: 0,
-                  }) + " km"
+                ? `${formatMiRoundedFromKm(payload.telemetry.moonDistKm)} mi`
                 : "—"}
             </Card>
 
@@ -990,9 +987,7 @@ export default function TrackPage() {
 
             <Card label={t("track.rangeFromYou")}>
               {topo
-                ? topo.range.toLocaleString("en-US", {
-                    maximumFractionDigits: 0,
-                  }) + " km"
+                ? `${formatMiRoundedFromKm(topo.range)} mi`
                 : "—"}
             </Card>
 

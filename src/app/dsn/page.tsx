@@ -4,8 +4,9 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import type { DsnStatus, DsnDish, StateVector } from "@/lib/types";
-import { predictVisibility, azToCardinal, formatLocalTime } from "@/lib/visibility";
 import { computeTopocentric } from "@/lib/topocentric";
+import { azToCardinal, formatLocalTime, predictVisibility } from "@/lib/visibility";
+import { formatMiRoundedFromKm } from "@/lib/units";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -1077,9 +1078,7 @@ function StationCard({ stationId, stationName, location, dishes }: StationCardPr
                     label="Range"
                     value={
                       dish.rangeKm > 0
-                        ? dish.rangeKm.toLocaleString("en-US", {
-                            maximumFractionDigits: 0,
-                          }) + " km"
+                        ? `${formatMiRoundedFromKm(dish.rangeKm)} mi`
                         : "\u2014"
                     }
                   />

@@ -7,6 +7,7 @@ import { AttitudeIndicator } from "@/components/AttitudeIndicator";
 import { SawEfficiencyBar, computeSawEfficiency } from "@/components/SawIndicator";
 import { useLocale } from "@/context/LocaleContext";
 import { Sparkline } from "@/components/shared/Sparkline";
+import { formatMiFromKm, kmhToMph } from "@/lib/units";
 
 // NOTE: ICPS upper stage deorbited after TLI — no longer tracked on the
 // dashboard. AROW parser and archive still accept ICPS fields for historical
@@ -21,14 +22,6 @@ interface TelemetryPanelProps {
 function fmt(n: number | undefined, decimals = 1): string {
   if (n === undefined || n === null) return "—";
   return n.toFixed(decimals);
-}
-
-function fmtKm(n: number | undefined, decimals = 1): string {
-  if (n === undefined || n === null) return "—";
-  return n.toLocaleString("en-US", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
 }
 
 function fmtDeg(n: number | undefined, decimals = 1): string {
@@ -188,13 +181,29 @@ export function TelemetryPanel({ telemetry, timeline, arow }: TelemetryPanelProp
       <TelemSection label={tr("panels.dynamics")} />
       <TelemRow
         label={tr("telemetry.speed")}
-        value={t ? fmtSpeed(t.speedKmH, speedUnit) : "—"}
+        value={
+          t
+            ? speedUnit === "km/h"
+              ? Math.round(t.speedKmH).toLocaleString()
+              : speedUnit === "mph"
+                ? Math.round(kmhToMph(t.speedKmH)).toLocaleString()
+                : (t.speedKmS * 1000).toFixed(1)
+            : "—"
+        }
         unit={speedUnit}
         sparkline={<Sparkline metric="speed_km_h" hours={24} color="#00e5ff" />}
       />
       <TelemRow
         label={tr("telemetry.moonRelSpeed")}
-        value={t?.moonRelSpeedKmH ? fmtSpeed(t.moonRelSpeedKmH, speedUnit) : "—"}
+        value={
+          t?.moonRelSpeedKmH
+            ? speedUnit === "km/h"
+              ? Math.round(t.moonRelSpeedKmH).toLocaleString()
+              : speedUnit === "mph"
+                ? Math.round(kmhToMph(t.moonRelSpeedKmH)).toLocaleString()
+                : (t.moonRelSpeedKmH / 3.6).toFixed(1)
+            : "—"
+        }
         unit={speedUnit}
         sparkline={<Sparkline metric="moon_rel_speed_km_h" hours={24} color="#b388ff" />}
       />
@@ -208,33 +217,33 @@ export function TelemetryPanel({ telemetry, timeline, arow }: TelemetryPanelProp
       <TelemSection label={tr("panels.position")} />
       <TelemRow
         label={tr("topbar.altitude")}
-        value={t?.altitudeKm != null ? fmtDist(t.altitudeKm, speedUnit) : "—"}
-        unit={distUnit(speedUnit)}
+        value={formatMiFromKm(t?.altitudeKm)}
+        unit="mi"
         sparkline={<Sparkline metric="altitude_km" hours={24} color="#00e5ff" />}
       />
       <TelemRow
         label={tr("telemetry.earthDist")}
-        value={t?.earthDistKm != null ? fmtDist(t.earthDistKm, speedUnit) : "—"}
-        unit={distUnit(speedUnit)}
+        value={formatMiFromKm(t?.earthDistKm)}
+        unit="mi"
         sparkline={<Sparkline metric="earth_dist_km" hours={24} color="#00e5ff" />}
       />
       <TelemRow
         label={tr("telemetry.moonDist")}
-        value={t?.moonDistKm != null ? fmtDist(t.moonDistKm, speedUnit) : "—"}
-        unit={distUnit(speedUnit)}
+        value={formatMiFromKm(t?.moonDistKm)}
+        unit="mi"
         sparkline={<Sparkline metric="moon_dist_km" hours={24} color="#b388ff" />}
       />
 
       <TelemSection label={tr("panels.orbit")} />
       <TelemRow
         label={tr("telemetry.periapsis")}
-        value={t?.periapsisKm != null ? fmtDist(t.periapsisKm, speedUnit) : "—"}
-        unit={distUnit(speedUnit)}
+        value={formatMiFromKm(t?.periapsisKm)}
+        unit="mi"
       />
       <TelemRow
         label={tr("telemetry.apoapsis")}
-        value={t?.apoapsisKm != null ? fmtDist(t.apoapsisKm, speedUnit) : "—"}
-        unit={distUnit(speedUnit)}
+        value={formatMiFromKm(t?.apoapsisKm)}
+        unit="mi"
       />
 
       <TelemSection label={tr("panels.attitude")} />

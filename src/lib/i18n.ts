@@ -359,7 +359,7 @@ export const TRANSLATIONS = {
       title: "Figure-8 Lunar Flyby Trajectory",
       topDown: "2D Top-Down View",
       moonDetail: "Moon Detail",
-      kmView: "km view",
+      kmView: "mi across",
       zoom: "Zoom",
     },
     stats: {
@@ -879,7 +879,7 @@ export const TRANSLATIONS = {
       title: "Trajectoire survol lunaire en 8",
       topDown: "Vue 2D de dessus",
       moonDetail: "Détail lunaire",
-      kmView: "km vue",
+      kmView: "mi de large",
       zoom: "Zoom",
     },
     stats: {

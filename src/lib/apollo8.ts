@@ -11,7 +11,7 @@ export const APOLLO8_LAUNCH_UTC = "1968-12-21T12:51:00Z";
 
 export const APOLLO8_EVENTS: Apollo8Event[] = [
   { metHours: 0, name: "Launch", description: "Saturn V lifts off from LC-39A, Kennedy Space Center." },
-  { metHours: 0.19, name: "Earth Orbit Insertion", description: "S-IVB places Apollo 8 in parking orbit, 190 km altitude." },
+  { metHours: 0.19, name: "Earth Orbit Insertion", description: "S-IVB places Apollo 8 in parking orbit, ~118 mi altitude." },
   { metHours: 2.83, name: "Translunar Injection", description: "S-IVB restarts for 5m 18s burn — first humans to leave Earth orbit." },
   { metHours: 3.37, name: "CSM/S-IVB Separation", description: "Command/Service Module separates from the spent S-IVB stage." },
   { metHours: 10.9, name: "Mid-Course Correction 1", description: "First trajectory refinement burn, 2.4 seconds." },

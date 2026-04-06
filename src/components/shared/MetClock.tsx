@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { formatMet, formatUtcFromMet } from "@/lib/met";
+import { formatMet, formatUtcDoyClock, formatUtcFromMet } from "@/lib/met";
 import { useMetContext } from "@/context/MetContext";
 
 type MetClockSize = "large" | "medium" | "small";
@@ -10,6 +10,8 @@ interface MetClockProps {
   size?: MetClockSize;
   /** If true, shows "T+" prefix; if false shows "MET " prefix */
   showTPlus?: boolean;
+  /** Top bar: UTC (DOY) + MET stacked; no MET/UTC toggle */
+  layout?: "default" | "dual";
   className?: string;
 }
 
@@ -40,10 +42,30 @@ const LABEL_STYLES: Record<MetClockSize, React.CSSProperties> = {
   small: { fontSize: "0.5rem" },
 };
 
+const DUAL_ROW: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "baseline",
+  gap: "0.75em",
+  fontSize: 11,
+  fontWeight: 600,
+  lineHeight: 1.05,
+  fontVariantNumeric: "tabular-nums",
+};
+
+const DUAL_LABEL: React.CSSProperties = {
+  fontSize: 8,
+  fontWeight: 700,
+  color: "var(--text-dim)",
+  letterSpacing: "0.06em",
+  width: "1.6em",
+  flexShrink: 0,
+};
+
 export function MetClock({
   metMs,
   size = "medium",
   showTPlus = false,
+  layout = "default",
   className = "",
 }: MetClockProps) {
   // Avoid hydration mismatch: render placeholder on server, real time on client
@@ -53,11 +75,41 @@ export function MetClock({
   const { timeFormat, setTimeFormat } = useMetContext();
   const isUtc = timeFormat === "UTC";
 
+  const isNegative = metMs < 0;
+
+  if (layout === "dual") {
+    const utcStr = mounted ? formatUtcDoyClock(metMs) : "---/--:--:--";
+    const metStr = mounted ? formatMet(metMs) : "---/--:--:--";
+    return (
+      <div
+        className={`tabular-nums ${className}`}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "0.5em",
+          justifyContent: "center",
+          fontFamily: "inherit",
+          color: isNegative ? "var(--accent-yellow)" : "var(--accent-cyan)",
+        }}
+        role="group"
+        aria-label="UTC and mission elapsed time"
+      >
+        <div style={DUAL_ROW}>
+          <span style={DUAL_LABEL}>UTC</span>
+          <span>{utcStr}</span>
+        </div>
+        <div style={DUAL_ROW}>
+          <span style={DUAL_LABEL}>MET</span>
+          <span>{metStr}</span>
+        </div>
+      </div>
+    );
+  }
+
   const formatted = mounted
     ? (isUtc ? formatUtcFromMet(metMs) : formatMet(metMs))
-    : (isUtc ? "----------" : "---:--:--:--");
-  const prefix = isUtc ? "UTC" : (showTPlus ? "T+" : "MET ");
-  const isNegative = metMs < 0;
+    : (isUtc ? "----------" : "---/--:--:--");
+  const prefix = isUtc ? "UTC " : showTPlus ? "T+ " : "MET ";
 
   return (
     <span
