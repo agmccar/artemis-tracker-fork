@@ -23,7 +23,6 @@ function fmtRtlt(s: number): string {
 
 function DishCard({ dish }: { dish: DsnDish }) {
   const { t } = useLocale();
-  const { speedUnit } = useMetContext();
   const hasSignal = dish.downlinkActive || dish.uplinkActive;
   const stationFlag = dsnStationFlag(dish.station);
 
@@ -162,7 +161,6 @@ function DishCard({ dish }: { dish: DsnDish }) {
 
 export function DsnPanel({ dsn }: DsnPanelProps) {
   const { t } = useLocale();
-  const activeDishes = dsn?.dishes.filter((d) => d.downlinkActive || d.uplinkActive) ?? [];
   const allDishes = dsn?.dishes ?? [];
   const signalActive = dsn?.signalActive ?? false;
 
