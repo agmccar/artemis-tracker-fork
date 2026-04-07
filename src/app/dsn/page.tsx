@@ -7,6 +7,7 @@ import type { DsnStatus, DsnDish, StateVector } from "@/lib/types";
 import { computeTopocentric } from "@/lib/topocentric";
 import { azToCardinal, formatLocalTime, predictVisibility } from "@/lib/visibility";
 import { formatMiRoundedFromKm } from "@/lib/units";
+import { dsnStationFlag } from "@/lib/dsn-stations";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -15,7 +16,7 @@ import { formatMiRoundedFromKm } from "@/lib/units";
 const DSN_STATIONS = [
   {
     id: "gdscc",
-    name: "🇺🇸 Goldstone",
+    name: "Goldstone",
     location: "California, USA",
     lat: 35.426,
     lon: -116.89,
@@ -23,7 +24,7 @@ const DSN_STATIONS = [
   },
   {
     id: "mdscc",
-    name: "🇪🇸 Madrid",
+    name: "Madrid",
     location: "Spain",
     lat: 40.431,
     lon: -3.95,
@@ -31,7 +32,7 @@ const DSN_STATIONS = [
   },
   {
     id: "cdscc",
-    name: "🇦🇺 Canberra",
+    name: "Canberra",
     location: "Australia",
     lat: -35.402,
     lon: 148.98,
@@ -953,26 +954,36 @@ function GlobeCanvas({ activeDishes, orionPosition }: GlobeProps) {
         ref={canvasRef}
         style={{ width: "100%", height: "100%", display: "block" }}
       />
-      {labels.map((label) => (
-        <div
-          key={label.id}
-          style={{
-            position: "absolute",
-            left: label.x + 6,
-            top: label.y - 8,
-            fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: "0.12em",
-            color: "#00e5ff",
-            textTransform: "uppercase",
-            pointerEvents: "none",
-            textShadow: "0 0 6px rgba(0,229,255,0.8)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {label.name}
-        </div>
-      ))}
+      {labels.map((label) => {
+        const flag = dsnStationFlag(label.id);
+        return (
+          <div
+            key={label.id}
+            style={{
+              position: "absolute",
+              left: label.x + 6,
+              top: label.y - 8,
+              fontSize: 10,
+              fontWeight: 700,
+              letterSpacing: "0.12em",
+              color: "#00e5ff",
+              textTransform: "uppercase",
+              pointerEvents: "none",
+              textShadow: "0 0 6px rgba(0,229,255,0.8)",
+              whiteSpace: "nowrap",
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              {flag ? (
+                <span style={{ fontSize: 11, lineHeight: 1 }} aria-hidden="true">
+                  {flag}
+                </span>
+              ) : null}
+              <span>{label.name}</span>
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -991,6 +1002,7 @@ interface StationCardProps {
 function StationCard({ stationId, stationName, location, dishes }: StationCardProps) {
   const trackingDishes = dishes.filter((d) => d.station === stationId);
   const active = trackingDishes.length > 0;
+  const flag = dsnStationFlag(stationId);
 
   return (
     <div
@@ -1018,9 +1030,17 @@ function StationCard({ stationId, stationName, location, dishes }: StationCardPr
               fontWeight: 700,
               color: "#e0e8f0",
               letterSpacing: "0.06em",
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
             }}
           >
-            {stationName}
+            {flag ? (
+              <span style={{ fontSize: 14, lineHeight: 1 }} aria-hidden="true">
+                {flag}
+              </span>
+            ) : null}
+            <span>{stationName}</span>
           </div>
           <div style={{ fontSize: 10, color: "#5a7a8a", marginTop: 2 }}>
             {location}
@@ -1211,6 +1231,7 @@ function VisibilitySchedule({ stateVector }: { stateVector: StateVector | null }
         {elevations.map((e) => {
           const color = STATION_COLORS[e.id] || "#00e5ff";
           const isVisible = e.elevation > 0;
+          const flag = dsnStationFlag(e.id);
           return (
             <div
               key={e.id}
@@ -1222,8 +1243,23 @@ function VisibilitySchedule({ stateVector }: { stateVector: StateVector | null }
                 flex: "1 1 120px",
               }}
             >
-              <div style={{ fontSize: 10, fontWeight: 700, color, letterSpacing: "0.08em" }}>
-                {e.name}
+              <div
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color,
+                  letterSpacing: "0.08em",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                {flag ? (
+                  <span style={{ fontSize: 11, lineHeight: 1 }} aria-hidden="true">
+                    {flag}
+                  </span>
+                ) : null}
+                <span>{e.name}</span>
               </div>
               <div
                 style={{
@@ -1251,7 +1287,9 @@ function VisibilitySchedule({ stateVector }: { stateVector: StateVector | null }
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {windows.slice(0, 8).map((w, i) => (
+          {windows.slice(0, 8).map((w, i) => {
+            const winFlag = dsnStationFlag(w.station);
+            return (
             <div
               key={i}
               style={{
@@ -1275,8 +1313,22 @@ function VisibilitySchedule({ stateVector }: { stateVector: StateVector | null }
               />
               <div style={{ flex: 1 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 2 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: w.color }}>
-                    {w.stationName}
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: w.color,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                    }}
+                  >
+                    {winFlag ? (
+                      <span style={{ fontSize: 12, lineHeight: 1 }} aria-hidden="true">
+                        {winFlag}
+                      </span>
+                    ) : null}
+                    <span>{w.stationName}</span>
                   </span>
                   <span style={{ fontSize: 10, color: "#5a7a8a", fontFamily: "'JetBrains Mono', monospace" }}>
                     {formatLocalTime(w.startUtc)} {"\u2013"} {formatLocalTime(w.endUtc)}
@@ -1287,7 +1339,8 @@ function VisibilitySchedule({ stateVector }: { stateVector: StateVector | null }
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

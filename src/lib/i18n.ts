@@ -332,6 +332,8 @@ export const TRANSLATIONS = {
     dsnPanel: {
       title: "DSN Network",
       noContacts: "No active contacts",
+      signal: "SIGNAL",
+      noContactStatus: "NO CONTACT",
       downlink: "Downlink",
       uplink: "Uplink",
       range: "Range",
@@ -851,6 +853,8 @@ export const TRANSLATIONS = {
     dsnPanel: {
       title: "Réseau DSN",
       noContacts: "Aucun contact actif",
+      signal: "SIGNAL",
+      noContactStatus: "PAS DE CONTACT",
       downlink: "Descendante",
       uplink: "Montante",
       range: "Distance",

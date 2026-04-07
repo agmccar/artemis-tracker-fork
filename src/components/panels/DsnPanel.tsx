@@ -167,7 +167,7 @@ export function DsnPanel({ dsn, simNoComm = false }: DsnPanelProps) {
   const signalActive = dsn?.signalActive ?? false;
   const headerLive = !simNoComm && signalActive;
   const headerLabel = simNoComm
-    ? t("common.noComm")
+    ? t("common.noContact")
     : signalActive
       ? t("dsnPanel.signal")
       : t("dsnPanel.noContactStatus");

@@ -329,7 +329,7 @@ export function TopBar({
           style={{ width: 6, height: 6 }}
         />
         <span style={{ fontSize: 10, color: commsActive ? "var(--accent-green)" : "var(--text-dim)" }}>
-          {activeDish ? activeDish.dish : dsnSimNoComm ? t("common.noComm") : t("common.noContact")}
+          {activeDish ? activeDish.dish : dsnSimNoComm ? t("common.noContact") : t("common.noContact")}
         </span>
       </div>
       )}
