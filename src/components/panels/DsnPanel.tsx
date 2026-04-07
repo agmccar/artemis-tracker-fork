@@ -8,6 +8,8 @@ import { formatRangeMiFromKm } from "@/lib/units";
 
 interface DsnPanelProps {
   dsn: DsnStatus | null;
+  /** Simulated loss of contact — header shows NO COMM (toggle with D on dashboard). */
+  simNoComm?: boolean;
 }
 
 function fmtRate(bps: number): string {
@@ -159,10 +161,16 @@ function DishCard({ dish }: { dish: DsnDish }) {
   );
 }
 
-export function DsnPanel({ dsn }: DsnPanelProps) {
+export function DsnPanel({ dsn, simNoComm = false }: DsnPanelProps) {
   const { t } = useLocale();
   const allDishes = dsn?.dishes ?? [];
   const signalActive = dsn?.signalActive ?? false;
+  const headerLive = !simNoComm && signalActive;
+  const headerLabel = simNoComm
+    ? t("common.noComm")
+    : signalActive
+      ? t("dsnPanel.signal")
+      : t("dsnPanel.noContactStatus");
 
   return (
     <PanelFrame
@@ -172,11 +180,11 @@ export function DsnPanel({ dsn }: DsnPanelProps) {
       headerRight={
         <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
           <span
-            className={`live-dot ${signalActive ? "" : "inactive"}`}
+            className={`live-dot ${headerLive ? "" : "inactive"}`}
             style={{ width: 6, height: 6 }}
           />
-          <span style={{ fontSize: 9, color: signalActive ? "var(--accent-green)" : "var(--text-dim)" }}>
-            {signalActive ? "SIGNAL" : "NO CONTACT"}
+          <span style={{ fontSize: 9, color: headerLive ? "var(--accent-green)" : "var(--text-dim)" }}>
+            {headerLabel}
           </span>
         </div>
       }

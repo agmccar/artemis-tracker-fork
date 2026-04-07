@@ -271,6 +271,7 @@ function DashboardInner() {
   } = useLayoutPresets();
 
   const [showPanelModal, setShowPanelModal] = useState(false);
+  const [dsnSimNoComm, setDsnSimNoComm] = useState(false);
 
   // Keyboard shortcut: 'M' toggles the panel visibility modal
   useEffect(() => {
@@ -283,6 +284,17 @@ function DashboardInner() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "d" && e.key !== "D") return;
+      if (isTypingTarget(e.target)) return;
+      e.preventDefault();
+      setDsnSimNoComm((prev) => !prev);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
   // Live SSE stream — always running, provides connected/lastUpdate/reconnecting
@@ -416,7 +428,7 @@ function DashboardInner() {
       case "rcsThrusters":
         return safe("RCS Thrusters", <MemoRcsThrusters arow={mode === "LIVE" ? arow : null} />);
       case "dsn":
-        return safe("DSN", <MemoDsn dsn={dsnData} />);
+        return safe("DSN", <MemoDsn dsn={dsnData} simNoComm={dsnSimNoComm} />);
       case "stationSchedule":
         return safe("Station Schedule", <MemoStationSchedule stateVector={stateVector} />);
       case "dsnBandwidth":

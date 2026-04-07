@@ -45,6 +45,14 @@ function formatCountdown(diffMs: number): string {
 
 const STALE_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
 
+type ToiletStatus = "go" | "noGo" | "venting";
+
+function nextToiletStatus(s: ToiletStatus): ToiletStatus {
+  if (s === "go") return "noGo";
+  if (s === "noGo") return "venting";
+  return "go";
+}
+
 interface TopBarProps {
   metMs: number;
   telemetry: Telemetry | null;
@@ -123,8 +131,7 @@ export function TopBar({
   barVisibility: v,
   hideNextEvent,
 }: TopBarProps) {
-  // Poll toilet status from admin API (avoids needing a rebuild to toggle)
-  const [toiletGo, setToiletGo] = useState(true);
+  const [toiletStatus, setToiletStatus] = useState<ToiletStatus>("go");
   useEffect(() => {
     let alive = true;
     async function poll() {
@@ -132,7 +139,7 @@ export function TopBar({
         const res = await fetch("/api/admin/toilet");
         if (res.ok) {
           const data = await res.json();
-          if (alive) setToiletGo(data.status === "GO");
+          if (alive) setToiletStatus(data.status === "GO" ? "go" : "noGo");
         }
       } catch { /* ignore */ }
     }
@@ -157,7 +164,7 @@ export function TopBar({
       if (e.key !== "t" && e.key !== "T") return;
       if (isTypingTarget(e.target)) return;
       e.preventDefault();
-      setToiletGo((v) => !v);
+      setToiletStatus((s) => nextToiletStatus(s));
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -167,8 +174,10 @@ export function TopBar({
     lastUpdate !== null && nowMs - lastUpdate > STALE_THRESHOLD_MS;
 
   // Find the first active dish (downlink or uplink)
-  const activeDish = dsn?.dishes.find((d) => d.downlinkActive || d.uplinkActive) ?? null;
-  const commsActive = dsn?.signalActive ?? false;
+  const activeDishRaw = dsn?.dishes.find((d) => d.downlinkActive || d.uplinkActive) ?? null;
+  const commsActiveRaw = dsn?.signalActive ?? false;
+  const activeDish = dsnSimNoComm ? null : activeDishRaw;
+  const commsActive = dsnSimNoComm ? false : commsActiveRaw;
 
   const nextMilestone = timeline.nextMilestone;
   const countdownMs = nextMilestone ? nextMilestone.metMs - metMs : null;
@@ -303,16 +312,24 @@ export function TopBar({
       </div>
       )}
 
-      {/* Comms */}
+      {/* Comms (press D to simulate NO COMM) */}
       {v.dsn && (
-      <div className="topbar-pill" style={pillStyle}>
+      <div
+        className="topbar-pill"
+        style={pillStyle}
+        title={
+          dsnSimNoComm
+            ? "Simulated NO COMM — press D to restore live DSN state in the header."
+            : "Press D to simulate NO COMM in the header and DSN Network panel."
+        }
+      >
         <span style={labelStyle}>DSN</span>
         <span
           className={`live-dot ${commsActive ? "" : "inactive"}`}
           style={{ width: 6, height: 6 }}
         />
         <span style={{ fontSize: 10, color: commsActive ? "var(--accent-green)" : "var(--text-dim)" }}>
-          {activeDish ? activeDish.dish : t("common.noContact")}
+          {activeDish ? activeDish.dish : dsnSimNoComm ? t("common.noComm") : t("common.noContact")}
         </span>
       </div>
       )}
@@ -336,12 +353,12 @@ export function TopBar({
       </button>
       )}
 
-      {/* Toilet Status (press T to toggle GO / NO-GO) */}
+      {/* Toilet Status (press T: GO → NO-GO → VENTING → …) */}
       {v.toilet && (
       <div
         className="topbar-pill"
         style={pillStyle}
-        title="Toilet status — ground reported, not live telemetry. Press T to toggle GO / NO-GO."
+        title="Waste tank level — ground reported, not live telemetry. Press T to cycle GO, NO-GO, VENTING."
       >
         <span style={labelStyle}>{t("topbar.toilet")}</span>
         <span
@@ -349,18 +366,32 @@ export function TopBar({
             width: 6,
             height: 6,
             borderRadius: "50%",
-            background: toiletGo ? "var(--accent-green)" : "var(--accent-red)",
+            background:
+              toiletStatus === "go"
+                ? "var(--accent-green)"
+                : toiletStatus === "noGo"
+                  ? "var(--accent-red)"
+                  : "var(--accent-yellow)",
             display: "inline-block",
           }}
         />
         <span
           style={{
             fontSize: 10,
-            color: toiletGo ? "var(--accent-green)" : "var(--accent-red)",
+            color:
+              toiletStatus === "go"
+                ? "var(--accent-green)"
+                : toiletStatus === "noGo"
+                  ? "var(--accent-red)"
+                  : "var(--accent-yellow)",
             fontWeight: 700,
           }}
         >
-          {toiletGo ? t("common.go") : t("common.noGo")}
+          {toiletStatus === "go"
+            ? t("common.go")
+            : toiletStatus === "noGo"
+              ? t("common.noGo")
+              : t("common.venting")}
         </span>
       </div>
       )}
