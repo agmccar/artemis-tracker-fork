@@ -8,8 +8,6 @@ import { formatRangeMiFromKm } from "@/lib/units";
 
 interface DsnPanelProps {
   dsn: DsnStatus | null;
-  /** Simulated loss of contact — header shows NO COMM (toggle with D on dashboard). */
-  simNoComm?: boolean;
 }
 
 function fmtRate(bps: number): string {
@@ -161,16 +159,14 @@ function DishCard({ dish }: { dish: DsnDish }) {
   );
 }
 
-export function DsnPanel({ dsn, simNoComm = false }: DsnPanelProps) {
+export function DsnPanel({ dsn }: DsnPanelProps) {
   const { t } = useLocale();
   const allDishes = dsn?.dishes ?? [];
   const signalActive = dsn?.signalActive ?? false;
-  const headerLive = !simNoComm && signalActive;
-  const headerLabel = simNoComm
-    ? t("common.noContact")
-    : signalActive
-      ? t("dsnPanel.signal")
-      : t("dsnPanel.noContactStatus");
+  const headerLive = signalActive;
+  const headerLabel = signalActive
+    ? t("dsnPanel.signal")
+    : t("dsnPanel.noContactStatus");
 
   return (
     <PanelFrame

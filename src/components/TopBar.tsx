@@ -174,10 +174,8 @@ export function TopBar({
     lastUpdate !== null && nowMs - lastUpdate > STALE_THRESHOLD_MS;
 
   // Find the first active dish (downlink or uplink)
-  const activeDishRaw = dsn?.dishes.find((d) => d.downlinkActive || d.uplinkActive) ?? null;
-  const commsActiveRaw = dsn?.signalActive ?? false;
-  const activeDish = dsnSimNoComm ? null : activeDishRaw;
-  const commsActive = dsnSimNoComm ? false : commsActiveRaw;
+  const activeDish = dsn?.dishes.find((d) => d.downlinkActive || d.uplinkActive) ?? null;
+  const commsActive = dsn?.signalActive ?? false;
 
   const nextMilestone = timeline.nextMilestone;
   const countdownMs = nextMilestone ? nextMilestone.metMs - metMs : null;
@@ -312,24 +310,16 @@ export function TopBar({
       </div>
       )}
 
-      {/* Comms (press D to simulate NO COMM) */}
+      {/* Comms */}
       {v.dsn && (
-      <div
-        className="topbar-pill"
-        style={pillStyle}
-        title={
-          dsnSimNoComm
-            ? "Simulated NO COMM — press D to restore live DSN state in the header."
-            : "Press D to simulate NO COMM in the header and DSN Network panel."
-        }
-      >
+      <div className="topbar-pill" style={pillStyle}>
         <span style={labelStyle}>DSN</span>
         <span
           className={`live-dot ${commsActive ? "" : "inactive"}`}
           style={{ width: 6, height: 6 }}
         />
         <span style={{ fontSize: 10, color: commsActive ? "var(--accent-green)" : "var(--text-dim)" }}>
-          {activeDish ? activeDish.dish : dsnSimNoComm ? t("common.noContact") : t("common.noContact")}
+          {activeDish ? activeDish.dish : t("common.noContact")}
         </span>
       </div>
       )}

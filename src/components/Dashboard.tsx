@@ -229,26 +229,11 @@ function useLayoutPresets() {
 function DashboardInner() {
   useBuildCheck();
 
-  // Dashboard is a fixed grid on desktop — prevent body scroll to avoid
-  // phantom scroll in some browsers (Brave, Firefox). On mobile (<=768px)
-  // the layout switches to a vertically stacked single-column flow that
-  // REQUIRES body scrolling, so skip the override there.
+  // Fixed three-column grid — prevent body scroll (panel columns scroll internally).
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mql = window.matchMedia("(min-width: 769px)");
-    function apply(): void {
-      if (mql.matches) {
-        document.documentElement.style.overflow = "hidden";
-        document.body.style.overflow = "hidden";
-      } else {
-        document.documentElement.style.overflow = "";
-        document.body.style.overflow = "";
-      }
-    }
-    apply();
-    mql.addEventListener("change", apply);
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
     return () => {
-      mql.removeEventListener("change", apply);
       document.documentElement.style.overflow = "";
       document.body.style.overflow = "";
     };
@@ -271,7 +256,6 @@ function DashboardInner() {
   } = useLayoutPresets();
 
   const [showPanelModal, setShowPanelModal] = useState(false);
-  const [dsnSimNoComm, setDsnSimNoComm] = useState(false);
 
   // Keyboard shortcut: 'M' toggles the panel visibility modal
   useEffect(() => {
@@ -284,17 +268,6 @@ function DashboardInner() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "d" && e.key !== "D") return;
-      if (isTypingTarget(e.target)) return;
-      e.preventDefault();
-      setDsnSimNoComm((prev) => !prev);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
   // Live SSE stream — always running, provides connected/lastUpdate/reconnecting
@@ -428,7 +401,7 @@ function DashboardInner() {
       case "rcsThrusters":
         return safe("RCS Thrusters", <MemoRcsThrusters arow={mode === "LIVE" ? arow : null} />);
       case "dsn":
-        return safe("DSN", <MemoDsn dsn={dsnData} simNoComm={dsnSimNoComm} />);
+        return safe("DSN", <MemoDsn dsn={dsnData} />);
       case "stationSchedule":
         return safe("Station Schedule", <MemoStationSchedule stateVector={stateVector} />);
       case "dsnBandwidth":

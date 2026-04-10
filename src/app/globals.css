@@ -48,6 +48,9 @@
   --status-warning: var(--accent-orange);
   --status-critical: var(--accent-red);
   --status-offline: var(--text-dim);
+
+  /* Dashboard main grid: three equal columns (1fr 1fr 1fr; minmax(0,…) keeps tracks equal when content overflows) */
+  --dashboard-grid-columns: repeat(3, minmax(0, 1fr));
 }
 
 /* ── Reset & Base ── */
@@ -82,7 +85,7 @@ body {
   display: grid;
   width: 100%;
   height: 100vh;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: var(--dashboard-grid-columns);
   grid-template-rows: 48px auto 1fr 36px;
   grid-template-areas:
     "topbar   topbar   topbar"
@@ -531,26 +534,8 @@ input[type="range"].sim-scrubber::-moz-range-thumb {
   }
 }
 
-/* ── Responsive Layout ── */
+/* ── Responsive Layout (three-column grid at all widths; columns stay scrollable) ── */
 @media (max-width: 768px) {
-  .dashboard-grid {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto auto auto auto auto;
-    grid-template-areas:
-      "topbar"
-      "timeline"
-      "left"
-      "center"
-      "right"
-      "bottombar";
-    height: auto;
-    min-height: 100vh;
-    overflow-y: auto;
-  }
-  html, body { overflow: auto; }
-  .dashboard-left, .dashboard-center, .dashboard-right {
-    overflow-y: visible;
-  }
   .dashboard-topbar {
     flex-wrap: wrap;
     min-height: auto !important;
