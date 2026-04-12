@@ -24,6 +24,7 @@ const PHASE_COLORS: Record<MissionPhase, string> = {
   LEO: "#0d47a1",
   "High Earth Orbit": "#1a237e",
   "Trans-Lunar": "#4a148c",
+  "Lunar Flyby": "#6a1b9a",
   "Trans-Earth": "#1b5e20",
   EDL: "#bf360c",
   Recovery: "#e65100",
@@ -289,7 +290,7 @@ export function TimelinePanel({ metMs, timeline }: TimelinePanelProps) {
       // Label
       if (bw > 40) {
         ctx.fillStyle = "rgba(255,255,255,0.8)";
-        ctx.font = `9px ${FONT}`;
+        ctx.font = `12px ${FONT}`;
         ctx.save();
         ctx.beginPath();
         ctx.rect(x1 + 2, crewY, bw - 4, crewH);

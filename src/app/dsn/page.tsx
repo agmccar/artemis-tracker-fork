@@ -4,8 +4,10 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import type { DsnStatus, DsnDish, StateVector } from "@/lib/types";
-import { predictVisibility, azToCardinal, formatLocalTime } from "@/lib/visibility";
 import { computeTopocentric } from "@/lib/topocentric";
+import { azToCardinal, formatLocalTime, predictVisibility } from "@/lib/visibility";
+import { formatMiRoundedFromKm } from "@/lib/units";
+import { dsnStationFlag } from "@/lib/dsn-stations";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -847,23 +849,17 @@ function GlobeCanvas({ activeDishes, orionPosition }: GlobeProps) {
     if (s.orionGlow) { s.scene.remove(s.orionGlow); s.orionGlow = null; }
 
     // Compute Orion direction in the globe's coordinate frame.
-    // JPL state vector is J2000 ecliptic. Convert to RA/Dec (equatorial),
-    // then use latLonToVec3(dec, ra) so it matches the globe's frame exactly.
+    // JPL state vector is J2000 equatorial (EME2000) — REF_PLANE='FRAME'.
+    // Convert to RA/Dec, then use latLonToVec3(dec, ra) to match the globe.
     let orionDir: [number, number, number] | null = null;
     if (orionPosition) {
       const mag = Math.sqrt(
         orionPosition.x ** 2 + orionPosition.y ** 2 + orionPosition.z ** 2
       );
       if (mag > 0) {
-        const obl = 23.44 * Math.PI / 180;
-        // Ecliptic → equatorial
-        const eqX = orionPosition.x;
-        const eqY = orionPosition.y * Math.cos(obl) - orionPosition.z * Math.sin(obl);
-        const eqZ = orionPosition.y * Math.sin(obl) + orionPosition.z * Math.cos(obl);
-        // RA/Dec from equatorial cartesian
-        const ra = Math.atan2(eqY, eqX) * (180 / Math.PI); // degrees
-        const dec = Math.asin(eqZ / mag) * (180 / Math.PI); // degrees
-        // Use latLonToVec3 with dec as lat, ra as lon — same frame as stations
+        // Position is already equatorial — no obliquity rotation needed
+        const ra = Math.atan2(orionPosition.y, orionPosition.x) * (180 / Math.PI);
+        const dec = Math.asin(orionPosition.z / mag) * (180 / Math.PI);
         const [ox, oy, oz] = latLonToVec3(dec, ra, 1);
         orionDir = [ox, oy, oz];
       }
@@ -958,26 +954,36 @@ function GlobeCanvas({ activeDishes, orionPosition }: GlobeProps) {
         ref={canvasRef}
         style={{ width: "100%", height: "100%", display: "block" }}
       />
-      {labels.map((label) => (
-        <div
-          key={label.id}
-          style={{
-            position: "absolute",
-            left: label.x + 6,
-            top: label.y - 8,
-            fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: "0.12em",
-            color: "#00e5ff",
-            textTransform: "uppercase",
-            pointerEvents: "none",
-            textShadow: "0 0 6px rgba(0,229,255,0.8)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {label.name}
-        </div>
-      ))}
+      {labels.map((label) => {
+        const flag = dsnStationFlag(label.id);
+        return (
+          <div
+            key={label.id}
+            style={{
+              position: "absolute",
+              left: label.x + 6,
+              top: label.y - 8,
+              fontSize: 10,
+              fontWeight: 700,
+              letterSpacing: "0.12em",
+              color: "#00e5ff",
+              textTransform: "uppercase",
+              pointerEvents: "none",
+              textShadow: "0 0 6px rgba(0,229,255,0.8)",
+              whiteSpace: "nowrap",
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              {flag ? (
+                <span style={{ fontSize: 11, lineHeight: 1 }} aria-hidden="true">
+                  {flag}
+                </span>
+              ) : null}
+              <span>{label.name}</span>
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -996,6 +1002,7 @@ interface StationCardProps {
 function StationCard({ stationId, stationName, location, dishes }: StationCardProps) {
   const trackingDishes = dishes.filter((d) => d.station === stationId);
   const active = trackingDishes.length > 0;
+  const flag = dsnStationFlag(stationId);
 
   return (
     <div
@@ -1023,9 +1030,17 @@ function StationCard({ stationId, stationName, location, dishes }: StationCardPr
               fontWeight: 700,
               color: "#e0e8f0",
               letterSpacing: "0.06em",
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
             }}
           >
-            {stationName}
+            {flag ? (
+              <span style={{ fontSize: 14, lineHeight: 1 }} aria-hidden="true">
+                {flag}
+              </span>
+            ) : null}
+            <span>{stationName}</span>
           </div>
           <div style={{ fontSize: 10, color: "#5a7a8a", marginTop: 2 }}>
             {location}
@@ -1083,9 +1098,7 @@ function StationCard({ stationId, stationName, location, dishes }: StationCardPr
                     label="Range"
                     value={
                       dish.rangeKm > 0
-                        ? dish.rangeKm.toLocaleString("en-US", {
-                            maximumFractionDigits: 0,
-                          }) + " km"
+                        ? `${formatMiRoundedFromKm(dish.rangeKm)} mi`
                         : "\u2014"
                     }
                   />
@@ -1218,6 +1231,7 @@ function VisibilitySchedule({ stateVector }: { stateVector: StateVector | null }
         {elevations.map((e) => {
           const color = STATION_COLORS[e.id] || "#00e5ff";
           const isVisible = e.elevation > 0;
+          const flag = dsnStationFlag(e.id);
           return (
             <div
               key={e.id}
@@ -1229,8 +1243,23 @@ function VisibilitySchedule({ stateVector }: { stateVector: StateVector | null }
                 flex: "1 1 120px",
               }}
             >
-              <div style={{ fontSize: 10, fontWeight: 700, color, letterSpacing: "0.08em" }}>
-                {e.name}
+              <div
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color,
+                  letterSpacing: "0.08em",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                {flag ? (
+                  <span style={{ fontSize: 11, lineHeight: 1 }} aria-hidden="true">
+                    {flag}
+                  </span>
+                ) : null}
+                <span>{e.name}</span>
               </div>
               <div
                 style={{
@@ -1258,7 +1287,9 @@ function VisibilitySchedule({ stateVector }: { stateVector: StateVector | null }
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {windows.slice(0, 8).map((w, i) => (
+          {windows.slice(0, 8).map((w, i) => {
+            const winFlag = dsnStationFlag(w.station);
+            return (
             <div
               key={i}
               style={{
@@ -1282,8 +1313,22 @@ function VisibilitySchedule({ stateVector }: { stateVector: StateVector | null }
               />
               <div style={{ flex: 1 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 2 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: w.color }}>
-                    {w.stationName}
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: w.color,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                    }}
+                  >
+                    {winFlag ? (
+                      <span style={{ fontSize: 12, lineHeight: 1 }} aria-hidden="true">
+                        {winFlag}
+                      </span>
+                    ) : null}
+                    <span>{w.stationName}</span>
                   </span>
                   <span style={{ fontSize: 10, color: "#5a7a8a", fontFamily: "'JetBrains Mono', monospace" }}>
                     {formatLocalTime(w.startUtc)} {"\u2013"} {formatLocalTime(w.endUtc)}
@@ -1294,7 +1339,8 @@ function VisibilitySchedule({ stateVector }: { stateVector: StateVector | null }
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

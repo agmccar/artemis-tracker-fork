@@ -1,8 +1,10 @@
 "use client";
 import { PanelFrame } from "@/components/shared/PanelFrame";
+import { dsnStationFlag } from "@/lib/dsn-stations";
 import type { DsnStatus, DsnDish } from "@/lib/types";
 import { useLocale } from "@/context/LocaleContext";
 import { useMetContext } from "@/context/MetContext";
+import { formatRangeMiFromKm } from "@/lib/units";
 
 interface DsnPanelProps {
   dsn: DsnStatus | null;
@@ -14,19 +16,6 @@ function fmtRate(bps: number): string {
   return bps.toFixed(0) + " bps";
 }
 
-function fmtRange(km: number, unit: string): string {
-  let val: number;
-  let suffix: string;
-  switch (unit) {
-    case "mph": val = km * 0.621371; suffix = "mi"; break;
-    case "kn":  val = km * 0.539957; suffix = "nmi"; break;
-    default:    val = km; suffix = "km"; break;
-  }
-  if (val >= 1_000_000) return (val / 1_000_000).toFixed(2) + `M ${suffix}`;
-  if (val >= 1_000) return (val / 1_000).toFixed(1) + `k ${suffix}`;
-  return val.toFixed(0) + ` ${suffix}`;
-}
-
 function fmtRtlt(s: number): string {
   if (s >= 60) return `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
   return `${s.toFixed(1)}s`;
@@ -34,8 +23,8 @@ function fmtRtlt(s: number): string {
 
 function DishCard({ dish }: { dish: DsnDish }) {
   const { t } = useLocale();
-  const { speedUnit } = useMetContext();
   const hasSignal = dish.downlinkActive || dish.uplinkActive;
+  const stationFlag = dsnStationFlag(dish.station);
 
   return (
     <div
@@ -72,8 +61,22 @@ function DishCard({ dish }: { dish: DsnDish }) {
         >
           {dish.dish}
         </span>
-        <span style={{ fontSize: 9, color: "var(--text-dim)", marginLeft: "auto" }}>
-          {dish.stationName}
+        <span
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+            marginLeft: "auto",
+            fontSize: 9,
+            color: "var(--text-dim)",
+          }}
+        >
+          {stationFlag ? (
+            <span style={{ fontSize: 11, lineHeight: 1 }} aria-hidden="true">
+              {stationFlag}
+            </span>
+          ) : null}
+          <span>{dish.stationName}</span>
         </span>
       </div>
 
@@ -140,7 +143,7 @@ function DishCard({ dish }: { dish: DsnDish }) {
             {t("dsnPanel.range").toUpperCase()}
           </span>
           <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text-primary)" }}>
-            {fmtRange(dish.rangeKm, speedUnit)}
+            {formatRangeMiFromKm(dish.rangeKm)}
           </span>
         </div>
         <div style={{ display: "flex", gap: 4, alignItems: "baseline" }}>
@@ -158,9 +161,12 @@ function DishCard({ dish }: { dish: DsnDish }) {
 
 export function DsnPanel({ dsn }: DsnPanelProps) {
   const { t } = useLocale();
-  const activeDishes = dsn?.dishes.filter((d) => d.downlinkActive || d.uplinkActive) ?? [];
   const allDishes = dsn?.dishes ?? [];
   const signalActive = dsn?.signalActive ?? false;
+  const headerLive = signalActive;
+  const headerLabel = signalActive
+    ? t("dsnPanel.signal")
+    : t("dsnPanel.noContactStatus");
 
   return (
     <PanelFrame
@@ -170,11 +176,11 @@ export function DsnPanel({ dsn }: DsnPanelProps) {
       headerRight={
         <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
           <span
-            className={`live-dot ${signalActive ? "" : "inactive"}`}
+            className={`live-dot ${headerLive ? "" : "inactive"}`}
             style={{ width: 6, height: 6 }}
           />
-          <span style={{ fontSize: 9, color: signalActive ? "var(--accent-green)" : "var(--text-dim)" }}>
-            {signalActive ? "SIGNAL" : "NO CONTACT"}
+          <span style={{ fontSize: 9, color: headerLive ? "var(--accent-green)" : "var(--text-dim)" }}>
+            {headerLabel}
           </span>
         </div>
       }

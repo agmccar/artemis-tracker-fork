@@ -7,6 +7,7 @@ import { AttitudeIndicator } from "@/components/AttitudeIndicator";
 import { SawEfficiencyBar, computeSawEfficiency } from "@/components/SawIndicator";
 import { useLocale } from "@/context/LocaleContext";
 import { Sparkline } from "@/components/shared/Sparkline";
+import { formatMiFromKm, kmhToMph } from "@/lib/units";
 
 // NOTE: ICPS upper stage deorbited after TLI — no longer tracked on the
 // dashboard. AROW parser and archive still accept ICPS fields for historical
@@ -23,14 +24,6 @@ function fmt(n: number | undefined, decimals = 1): string {
   return n.toFixed(decimals);
 }
 
-function fmtKm(n: number | undefined, decimals = 1): string {
-  if (n === undefined || n === null) return "—";
-  return n.toLocaleString("en-US", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
-}
-
 function fmtDeg(n: number | undefined, decimals = 1): string {
   if (n === undefined || n === null) return "—";
   return n.toFixed(decimals) + "°";
@@ -38,16 +31,18 @@ function fmtDeg(n: number | undefined, decimals = 1): string {
 
 /** Convert km/h to the selected speed unit and format */
 function fmtSpeed(kmh: number, unit: string): string {
+  const fmt = (v: number) =>
+    v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   switch (unit) {
-    case "mph": return Math.round(kmh * 0.621371).toLocaleString();
-    case "kn":  return Math.round(kmh * 0.539957).toLocaleString();
-    case "m/s": return (kmh / 3.6).toFixed(1);
-    default:    return Math.round(kmh).toLocaleString();
+    case "mph": return fmt(kmh * 0.621371);
+    case "kn":  return fmt(kmh * 0.539957);
+    case "m/s": return fmt(kmh / 3.6);
+    default:    return fmt(kmh);
   }
 }
 
 /** Convert km to the distance unit matching the selected speed unit */
-function fmtDist(km: number, unit: string, decimals = 1): string {
+function fmtDist(km: number, unit: string, decimals = 2): string {
   let val: number;
   switch (unit) {
     case "mph": val = km * 0.621371; break;
@@ -186,13 +181,29 @@ export function TelemetryPanel({ telemetry, timeline, arow }: TelemetryPanelProp
       <TelemSection label={tr("panels.dynamics")} />
       <TelemRow
         label={tr("telemetry.speed")}
-        value={t ? fmtSpeed(t.speedKmH, speedUnit) : "—"}
+        value={
+          t
+            ? speedUnit === "km/h"
+              ? Math.round(t.speedKmH).toLocaleString()
+              : speedUnit === "mph"
+                ? Math.round(kmhToMph(t.speedKmH)).toLocaleString()
+                : (t.speedKmS * 1000).toFixed(1)
+            : "—"
+        }
         unit={speedUnit}
         sparkline={<Sparkline metric="speed_km_h" hours={24} color="#00e5ff" />}
       />
       <TelemRow
         label={tr("telemetry.moonRelSpeed")}
-        value={t?.moonRelSpeedKmH ? fmtSpeed(t.moonRelSpeedKmH, speedUnit) : "—"}
+        value={
+          t?.moonRelSpeedKmH
+            ? speedUnit === "km/h"
+              ? Math.round(t.moonRelSpeedKmH).toLocaleString()
+              : speedUnit === "mph"
+                ? Math.round(kmhToMph(t.moonRelSpeedKmH)).toLocaleString()
+                : (t.moonRelSpeedKmH / 3.6).toFixed(1)
+            : "—"
+        }
         unit={speedUnit}
         sparkline={<Sparkline metric="moon_rel_speed_km_h" hours={24} color="#b388ff" />}
       />
@@ -206,33 +217,33 @@ export function TelemetryPanel({ telemetry, timeline, arow }: TelemetryPanelProp
       <TelemSection label={tr("panels.position")} />
       <TelemRow
         label={tr("topbar.altitude")}
-        value={t?.altitudeKm != null ? fmtDist(t.altitudeKm, speedUnit) : "—"}
-        unit={distUnit(speedUnit)}
+        value={formatMiFromKm(t?.altitudeKm)}
+        unit="mi"
         sparkline={<Sparkline metric="altitude_km" hours={24} color="#00e5ff" />}
       />
       <TelemRow
         label={tr("telemetry.earthDist")}
-        value={t?.earthDistKm != null ? fmtDist(t.earthDistKm, speedUnit) : "—"}
-        unit={distUnit(speedUnit)}
+        value={formatMiFromKm(t?.earthDistKm)}
+        unit="mi"
         sparkline={<Sparkline metric="earth_dist_km" hours={24} color="#00e5ff" />}
       />
       <TelemRow
         label={tr("telemetry.moonDist")}
-        value={t?.moonDistKm != null ? fmtDist(t.moonDistKm, speedUnit) : "—"}
-        unit={distUnit(speedUnit)}
+        value={formatMiFromKm(t?.moonDistKm)}
+        unit="mi"
         sparkline={<Sparkline metric="moon_dist_km" hours={24} color="#b388ff" />}
       />
 
       <TelemSection label={tr("panels.orbit")} />
       <TelemRow
         label={tr("telemetry.periapsis")}
-        value={t?.periapsisKm != null ? fmtDist(t.periapsisKm, speedUnit) : "—"}
-        unit={distUnit(speedUnit)}
+        value={formatMiFromKm(t?.periapsisKm)}
+        unit="mi"
       />
       <TelemRow
         label={tr("telemetry.apoapsis")}
-        value={t?.apoapsisKm != null ? fmtDist(t.apoapsisKm, speedUnit) : "—"}
-        unit={distUnit(speedUnit)}
+        value={formatMiFromKm(t?.apoapsisKm)}
+        unit="mi"
       />
 
       <TelemSection label={tr("panels.attitude")} />
@@ -268,49 +279,11 @@ export function TelemetryPanel({ telemetry, timeline, arow }: TelemetryPanelProp
         );
       })()}
 
-      <TelemSection label={tr("panels.solarArrays")} />
-      {(["saw1", "saw2", "saw3", "saw4"] as const).map((k, i) => {
-        const eff = computeSawEfficiency(arow?.sawGimbals ?? null, arow?.sawAngles ?? null, k);
-        const g = arow?.sawGimbals?.[k];
-        return (
-          <div key={k} className="telem-row" style={{ flexDirection: "column", gap: 2, alignItems: "stretch" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <span className="telem-label">{tr("telemetry.saw")} {i + 1}</span>
-              <span className="telem-value" style={{ minWidth: 130 }}>
-                {g ? (
-                  <>
-                    <span title="Inner Gimbal — rotation around the boom axis" style={{ cursor: "help", borderBottom: "1px dotted var(--text-dim)" }}>IG</span>
-                    {" "}{fmtDeg(g.ig)}
-                    {"  "}
-                    <span title="Outer Gimbal — tilt toward/away from the sun" style={{ cursor: "help", borderBottom: "1px dotted var(--text-dim)" }}>OG</span>
-                    {" "}{fmtDeg(g.og)}
-                  </>
-                ) : arow?.sawAngles ? fmtDeg(arow.sawAngles[k]) : "—"}
-              </span>
-            </div>
-            <SawEfficiencyBar efficiency={eff} />
-          </div>
-        );
-      })}
-
-      {/* Solar power estimate — 11.2 kW nominal ESM output × average SAW efficiency */}
-      {arow && (arow.sawGimbals || arow.sawAngles) && (() => {
-        const NOMINAL_KW = 11.2;
-        let totalEff = 0;
-        for (const k of ["saw1", "saw2", "saw3", "saw4"] as const) {
-          totalEff += computeSawEfficiency(arow.sawGimbals, arow.sawAngles, k);
-        }
-        const avgEff = totalEff / 4;
-        const powerKw = NOMINAL_KW * avgEff;
-        const color = avgEff > 0.7 ? "var(--accent-green)" : avgEff > 0.4 ? "var(--accent-yellow)" : "var(--accent-red)";
-        return (
-          <TelemRow
-            label={tr("telemetry.solarPower")}
-            value={`~${powerKw.toFixed(1)} kW`}
-            sparkline={<span style={{ fontSize: 7, color, fontWeight: 700 }}>{Math.round(avgEff * 100)}% eff</span>}
-          />
-        );
-      })()}
+      {/* <TelemSection label={tr("panels.solarArrays")} />
+      <TelemRow label="SAW 1" value={arow?.sawAngles ? fmtDeg(arow.sawAngles.saw1) : "—"} />
+      <TelemRow label="SAW 2" value={arow?.sawAngles ? fmtDeg(arow.sawAngles.saw2) : "—"} />
+      <TelemRow label="SAW 3" value={arow?.sawAngles ? fmtDeg(arow.sawAngles.saw3) : "—"} />
+      <TelemRow label="SAW 4" value={arow?.sawAngles ? fmtDeg(arow.sawAngles.saw4) : "—"} />
 
       <TelemSection label={tr("panels.commLink")} />
       <TelemRow
@@ -332,8 +305,8 @@ export function TelemetryPanel({ telemetry, timeline, arow }: TelemetryPanelProp
       />
       <TelemRow
         label={tr("telemetry.mode")}
-        value={arow ? decodeSpacecraftMode(arow.spacecraftMode, tr) : "—"}
-      />
+        value={arow ? `0x${arow.spacecraftMode.toUpperCase()}` : "—"}
+      /> */}
 
       </div>
     </PanelFrame>

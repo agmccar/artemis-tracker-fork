@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { PanelFrame } from "@/components/shared/PanelFrame";
+import { dsnStationFlag } from "@/lib/dsn-stations";
 import { computeTopocentric } from "@/lib/topocentric";
 import type { StateVector } from "@/lib/types";
 import { useLocale } from "@/context/LocaleContext";
@@ -62,6 +63,7 @@ export function StationSchedulePanel({ stateVector }: StationSchedulePanelProps)
   }, [stateVector]);
 
   const primeStation = stations.find((s) => s.prime);
+  const primeFlag = primeStation ? dsnStationFlag(primeStation.id) : "";
 
   return (
     <PanelFrame
@@ -72,6 +74,9 @@ export function StationSchedulePanel({ stateVector }: StationSchedulePanelProps)
         primeStation ? (
           <span
             style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 5,
               fontSize: 9,
               fontWeight: 700,
               letterSpacing: "0.08em",
@@ -79,7 +84,12 @@ export function StationSchedulePanel({ stateVector }: StationSchedulePanelProps)
               color: primeStation.color,
             }}
           >
-            {primeStation.name}
+            {primeFlag ? (
+              <span style={{ fontSize: 11, lineHeight: 1 }} aria-hidden="true">
+                {primeFlag}
+              </span>
+            ) : null}
+            <span>{primeStation.name}</span>
           </span>
         ) : null
       }
@@ -104,6 +114,7 @@ export function StationSchedulePanel({ stateVector }: StationSchedulePanelProps)
           const isVisible = elevDeg > 0;
           const displayColor = station.prime ? station.color : isVisible ? station.color : "var(--text-dim)";
           const opacity = station.prime ? 1 : isVisible ? 0.7 : 0.4;
+          const flag = dsnStationFlag(station.id);
 
           return (
             <div key={station.id} style={{ opacity }}>
@@ -118,15 +129,24 @@ export function StationSchedulePanel({ stateVector }: StationSchedulePanelProps)
               >
                 <span
                   style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 5,
                     fontSize: 11,
                     fontWeight: 700,
                     color: displayColor,
                     fontFamily: "var(--font-mono)",
                     letterSpacing: "0.04em",
                     flex: 1,
+                    minWidth: 0,
                   }}
                 >
-                  {station.name}
+                  {flag ? (
+                    <span style={{ fontSize: 12, lineHeight: 1, flexShrink: 0 }} aria-hidden="true">
+                      {flag}
+                    </span>
+                  ) : null}
+                  <span>{station.name}</span>
                 </span>
                 {station.prime && (
                   <span

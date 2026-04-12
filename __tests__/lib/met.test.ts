@@ -1,5 +1,5 @@
 // __tests__/lib/met.test.ts
-import { utcToMetMs, metMsToUtc, formatMet, getCurrentMetMs } from "@/lib/met";
+import { utcToMetMs, metMsToUtc, formatMet, formatUtcDoyClock, getCurrentMetMs } from "@/lib/met";
 import { LAUNCH_TIME_MS } from "@/lib/constants";
 
 describe("MET utilities", () => {
@@ -18,16 +18,20 @@ describe("MET utilities", () => {
     expect(new Date(utc).getTime()).toBe(LAUNCH_TIME_MS + 3600000);
   });
 
-  test("formatMet formats milliseconds as DDD:HH:MM:SS", () => {
-    expect(formatMet(0)).toBe("000:00:00:00");
+  test("formatMet formats milliseconds as DDD/HH:MM:SS", () => {
+    expect(formatMet(0)).toBe("000/00:00:00");
     const tli = (1 * 24 * 3600 + 1 * 3600 + 8 * 60 + 42) * 1000;
-    expect(formatMet(tli)).toBe("001:01:08:42");
+    expect(formatMet(tli)).toBe("001/01:08:42");
     const splash = (9 * 24 * 3600 + 1 * 3600 + 42 * 60 + 48) * 1000;
-    expect(formatMet(splash)).toBe("009:01:42:48");
+    expect(formatMet(splash)).toBe("009/01:42:48");
   });
 
   test("formatMet handles negative MET (pre-launch) with minus sign", () => {
-    expect(formatMet(-3600000)).toBe("-000:01:00:00");
+    expect(formatMet(-3600000)).toBe("-000/01:00:00");
+  });
+
+  test("formatUtcDoyClock at launch is April 1 UTC day-of-year and wall time", () => {
+    expect(formatUtcDoyClock(0)).toBe("091/22:35:00");
   });
 
   test("getCurrentMetMs returns current MET based on wall clock", () => {

@@ -68,7 +68,7 @@ export function BottomBar({ milestones, lastUpdate }: BottomBarProps) {
         alignItems: "center",
         flexWrap: "wrap",
         height: "100%",
-        padding: "0 10px",
+        padding: "0 6px",
         background: "var(--bg-secondary)",
         gap: 8,
       }}
@@ -79,7 +79,7 @@ export function BottomBar({ milestones, lastUpdate }: BottomBarProps) {
           onClick={handleSwitchToLive}
           aria-pressed={isLive}
           style={{
-            padding: "2px 10px",
+            padding: "2px 8px",
             borderRadius: 3,
             border: isLive
               ? "1px solid var(--accent-red)"
@@ -99,7 +99,7 @@ export function BottomBar({ milestones, lastUpdate }: BottomBarProps) {
           onClick={isLive ? handleSwitchToSim : undefined}
           aria-pressed={!isLive}
           style={{
-            padding: "2px 10px",
+            padding: "2px 8px",
             borderRadius: 3,
             border: !isLive
               ? "1px solid var(--accent-cyan)"
@@ -119,7 +119,7 @@ export function BottomBar({ milestones, lastUpdate }: BottomBarProps) {
 
       {/* Speed unit toggle */}
       <div style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
-        {(["km/h", "m/s", "mph", "kn"] as SpeedUnit[]).map((unit) => (
+        {(["km/h", "mph", "m/s"] as SpeedUnit[]).map((unit) => (
           <button
             key={unit}
             onClick={() => setSpeedUnit(unit)}
@@ -226,11 +226,12 @@ export function BottomBar({ milestones, lastUpdate }: BottomBarProps) {
       {/* Center: MET */}
       <div
         style={{
-          flex: isLive ? 1 : undefined,
+          flexGrow: isLive ? 1 : 0,
+          flexShrink: 0,
+          flexBasis: "auto",
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
-          flexShrink: 0,
         }}
       >
         <MetClock metMs={metMs} size="small" showTPlus={false} />

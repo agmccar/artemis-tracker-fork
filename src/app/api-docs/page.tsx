@@ -214,7 +214,7 @@ es.addEventListener("error", () => {
             </code>
           </div>
           <p style={{ fontSize: 13, marginBottom: 8 }}>
-            Computed orbital telemetry from JPL Horizons. Updates every 5 minutes.
+            Computed orbital telemetry from JPL Horizons. Updates every 5 minutes. Distance fields are in kilometers; the mission dashboard displays statute miles.
           </p>
           <CodeBlock>{`{
   "metMs": 372600000,

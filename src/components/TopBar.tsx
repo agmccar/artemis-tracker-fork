@@ -1,13 +1,15 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MetClock } from "./shared/MetClock";
-import { formatMet } from "@/lib/met";
 import type { Telemetry, DsnStatus } from "@/lib/types";
 import type { TimelineState } from "@/hooks/useTimeline";
 import { CrewModal } from "./modals/CrewModal";
 import { SpacecraftModal } from "./modals/SpacecraftModal";
 import { useMetContext } from "@/context/MetContext";
 import { useLocale } from "@/context/LocaleContext";
+import { isTypingTarget } from "@/lib/panel-visibility";
+import { type TopBarItemId } from "@/lib/topbar-visibility";
+import { formatMiRoundedFromKm, kmhToMph } from "@/lib/units";
 
 function formatNumber(n: number): string {
   return Math.round(n).toLocaleString();
@@ -43,6 +45,14 @@ function formatCountdown(diffMs: number): string {
 
 const STALE_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
 
+type ToiletStatus = "go" | "noGo" | "venting";
+
+function nextToiletStatus(s: ToiletStatus): ToiletStatus {
+  if (s === "go") return "noGo";
+  if (s === "noGo") return "venting";
+  return "go";
+}
+
 interface TopBarProps {
   metMs: number;
   telemetry: Telemetry | null;
@@ -52,6 +62,10 @@ interface TopBarProps {
   reconnecting: boolean;
   lastUpdate: number | null;
   visitorCount: number;
+  /** Show/hide for each header control (panel menu, M key). */
+  barVisibility: Record<TopBarItemId, boolean>;
+  /** Hide the "Next" chicklet (e.g. during EDL/reentry when the banner covers it) */
+  hideNextEvent?: boolean;
 }
 
 const pillStyle: React.CSSProperties = {
@@ -61,7 +75,7 @@ const pillStyle: React.CSSProperties = {
   background: "var(--bg-panel)",
   border: "1px solid var(--border-panel)",
   borderRadius: 4,
-  padding: "3px 10px",
+  padding: "2px 8px",
   height: 32,
   flexShrink: 0,
 };
@@ -93,7 +107,7 @@ const infoButtonStyle: React.CSSProperties = {
   background: "var(--bg-panel)",
   border: "1px solid var(--border-panel)",
   borderRadius: 4,
-  padding: "3px 10px",
+  padding: "2px 8px",
   height: 32,
   fontSize: 9,
   fontWeight: 700,
@@ -105,14 +119,59 @@ const infoButtonStyle: React.CSSProperties = {
   transition: "color 0.15s, border-color 0.15s",
 };
 
-export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnecting, lastUpdate, visitorCount }: TopBarProps) {
+export function TopBar({
+  metMs,
+  telemetry,
+  dsn,
+  timeline,
+  connected: _connected,
+  reconnecting,
+  lastUpdate,
+  visitorCount,
+  barVisibility: v,
+  hideNextEvent,
+}: TopBarProps) {
+  const [toiletStatus, setToiletStatus] = useState<ToiletStatus>("go");
+  useEffect(() => {
+    let alive = true;
+    async function poll() {
+      try {
+        const res = await fetch("/api/admin/toilet");
+        if (res.ok) {
+          const data = await res.json();
+          if (alive) setToiletStatus(data.status === "GO" ? "go" : "noGo");
+        }
+      } catch { /* ignore */ }
+    }
+    poll();
+    const id = setInterval(poll, 30000); // check every 30s
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+
   const [crewOpen, setCrewOpen] = useState(false);
   const [vehicleOpen, setVehicleOpen] = useState(false);
   const { speedUnit } = useMetContext();
   const { t } = useLocale();
 
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "t" && e.key !== "T") return;
+      if (isTypingTarget(e.target)) return;
+      e.preventDefault();
+      setToiletStatus((s) => nextToiletStatus(s));
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const isStale =
-    lastUpdate !== null && Date.now() - lastUpdate > STALE_THRESHOLD_MS;
+    lastUpdate !== null && nowMs - lastUpdate > STALE_THRESHOLD_MS;
 
   // Find the first active dish (downlink or uplink)
   const activeDish = dsn?.dishes.find((d) => d.downlinkActive || d.uplinkActive) ?? null;
@@ -129,8 +188,9 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
       style={{
         display: "flex",
         alignItems: "center",
+        minHeight: 48,
         height: "100%",
-        padding: "0 8px",
+        padding: "0 6px",
         gap: 6,
         background: "var(--bg-secondary)",
         overflow: "hidden",
@@ -138,6 +198,7 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
     >
       <style>{`@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }`}</style>
       {/* Title + LIVE */}
+      {v.artemisLive && (
       <div className="topbar-pill" style={{ ...pillStyle, gap: 8, paddingLeft: 12, paddingRight: 12 }}>
         <span
           style={{
@@ -203,13 +264,26 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
           </span>
         )}
       </div>
+      )}
 
-      {/* MET Clock */}
-      <div className="topbar-pill" style={pillStyle}>
-        <MetClock metMs={metMs} size="small" showTPlus={false} />
+      {/* MET Clock (UTC + MET) */}
+      {v.met && (
+      <div
+        className="topbar-pill topbar-met-dual"
+        style={{
+          ...pillStyle,
+          padding: "0 6px",
+          flexDirection: "column",
+          alignItems: "stretch",
+          justifyContent: "center",
+        }}
+      >
+        <MetClock metMs={metMs} size="small" showTPlus={false} layout="dual" />
       </div>
+      )}
 
       {/* Phase badge */}
+      {v.phase && (
       <div className="topbar-pill" style={pillStyle}>
         <span style={labelStyle}>Phase</span>
         <span
@@ -224,16 +298,20 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
           {timeline.currentPhaseName ?? "—"}
         </span>
       </div>
+      )}
 
       {/* Flight Day */}
+      {v.flightDay && (
       <div className="topbar-pill" style={pillStyle}>
         <span style={labelStyle}>Day</span>
         <span style={{ ...valueStyle, color: "var(--accent-yellow)" }}>
           {flightDay}
         </span>
       </div>
+      )}
 
       {/* Comms */}
+      {v.dsn && (
       <div className="topbar-pill" style={pillStyle}>
         <span style={labelStyle}>DSN</span>
         <span
@@ -244,8 +322,10 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
           {activeDish ? activeDish.dish : t("common.noContact")}
         </span>
       </div>
+      )}
 
       {/* Crew */}
+      {v.crew && (
       <button
         className="topbar-pill topbar-hide-mobile"
         onClick={() => setCrewOpen(true)}
@@ -255,42 +335,86 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
           border: "1px solid var(--border-subtle)",
           cursor: "pointer",
           gap: 4,
-          padding: "2px 10px",
+          padding: "2px 8px",
         }}
       >
         <span style={{ fontSize: 10, letterSpacing: 1 }}>🇺🇸🇺🇸🇺🇸🇨🇦</span>
         <span style={{ ...labelStyle, fontSize: 9 }}>{t("topbar.crew")}</span>
       </button>
+      )}
 
-      {/* Toilet Status */}
-      <div className="topbar-pill" style={pillStyle} title="Toilet status — ground reported, not live telemetry">
+      {/* Toilet Status (press T: GO → NO-GO → VENTING → …) */}
+      {v.toilet && (
+      <div
+        className="topbar-pill"
+        style={pillStyle}
+        title="Waste tank level — ground reported, not live telemetry. Press T to cycle GO, NO-GO, VENTING."
+      >
         <span style={labelStyle}>{t("topbar.toilet")}</span>
-        <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--accent-green)", display: "inline-block" }} />
-        <span style={{ fontSize: 10, color: "var(--accent-green)", fontWeight: 700 }}>{t("common.go")}</span>
+        <span
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: "50%",
+            background:
+              toiletStatus === "go"
+                ? "var(--accent-green)"
+                : toiletStatus === "noGo"
+                  ? "var(--accent-red)"
+                  : "var(--accent-yellow)",
+            display: "inline-block",
+          }}
+        />
+        <span
+          style={{
+            fontSize: 10,
+            color:
+              toiletStatus === "go"
+                ? "var(--accent-green)"
+                : toiletStatus === "noGo"
+                  ? "var(--accent-red)"
+                  : "var(--accent-yellow)",
+            fontWeight: 700,
+          }}
+        >
+          {toiletStatus === "go"
+            ? t("common.go")
+            : toiletStatus === "noGo"
+              ? t("common.noGo")
+              : t("common.venting")}
+        </span>
       </div>
+      )}
 
       {/* Visitor counter */}
-      {visitorCount > 0 && (
+      {v.visitors && visitorCount > 0 && (
         <div className="topbar-pill topbar-hide-mobile" style={pillStyle} title={`${visitorCount} people watching`}>
           <span style={{ fontSize: 11 }}>👀</span>
           <span style={{ fontSize: 11, color: "var(--accent-cyan)", fontWeight: 700 }}>{visitorCount}</span>
         </div>
       )}
 
-      {/* Comm Status */}
-      {dsn && !dsn.signalActive && (
+      {/* Comm Status / LOS */}
+      {v.los && dsn && !dsn.signalActive && (
         <div className="topbar-pill" style={{ ...pillStyle, borderColor: "rgba(255,61,61,0.3)" }}>
           <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--accent-red)", display: "inline-block", animation: "pulse 1.5s infinite" }} />
           <span style={{ fontSize: 10, color: "var(--accent-red)", fontWeight: 700 }}>{t("common.los")}</span>
         </div>
       )}
 
-      {/* Telemetry: VEL, ALT, EARTH — hidden on mobile (too wide, data is in the Telemetry panel) */}
+      {/* Telemetry: VEL, ALT — hidden on mobile */}
+      {v.velAlt && (
       <div className="topbar-pill topbar-hide-mobile" aria-live="polite" aria-atomic="true" style={{ ...pillStyle, gap: 10 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
           <span style={labelStyle}>{t("topbar.velocity")}</span>
           <span style={valueStyle}>
-            {telemetry ? (speedUnit === "km/h" ? formatNumber(telemetry.speedKmH) : speedUnit === "mph" ? formatNumber(telemetry.speedKmH * 0.621371) : speedUnit === "kn" ? formatNumber(telemetry.speedKmH * 0.539957) : (telemetry.speedKmS * 1000).toFixed(1)) : "—"}
+            {telemetry
+              ? speedUnit === "km/h"
+                ? formatNumber(telemetry.speedKmH)
+                : speedUnit === "mph"
+                  ? formatNumber(kmhToMph(telemetry.speedKmH))
+                  : (telemetry.speedKmS * 1000).toFixed(1)
+              : "—"}
           </span>
           <span style={unitStyle}>{speedUnit}</span>
         </div>
@@ -298,14 +422,16 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
         <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
           <span style={labelStyle}>{t("topbar.altitude")}</span>
           <span style={valueStyle}>
-            {telemetry ? convertDist(telemetry.altitudeKm, speedUnit) : "—"}
+            {telemetry ? formatMiRoundedFromKm(telemetry.altitudeKm) : "—"}
           </span>
-          <span style={unitStyle}>{distUnitLabel(speedUnit)}</span>
+          <span style={unitStyle}>mi</span>
         </div>
       </div>
+      )}
 
       {/* Crew sleep countdown */}
-      {(() => {
+      {v.sleep &&
+      (() => {
         const nextSleep = timeline.raw?.activities.find(
           (a) => a.type === "sleep" && a.startMetMs > metMs
         );
@@ -322,17 +448,17 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
       })()}
 
       {/* Lunar Approach Countdown */}
-      {telemetry && telemetry.moonDistKm < 100000 && (
+      {v.moon && telemetry && telemetry.moonDistKm < 100000 && (
         <div className="topbar-pill" style={{ ...pillStyle, borderColor: "rgba(180,185,190,0.3)" }}>
           <span style={labelStyle}>{t("topbar.moon")}</span>
           <span style={{ fontSize: 12, color: "#d0d4d8", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-            {convertDist(telemetry.moonDistKm, speedUnit)} {distUnitLabel(speedUnit)}
+            {formatMiRoundedFromKm(telemetry.moonDistKm)} mi
           </span>
         </div>
       )}
 
       {/* Signal Light-Time Delay */}
-      {telemetry && telemetry.earthDistKm > 1000 && (
+      {v.delay && telemetry && telemetry.earthDistKm > 1000 && (
         <div className="topbar-pill topbar-hide-mobile" style={pillStyle} title="One-way signal travel time (speed of light)">
           <span style={labelStyle}>{t("topbar.delay")}</span>
           <span style={{ fontSize: 12, color: "#d0d4d8", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
@@ -342,6 +468,7 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
       )}
 
       {/* Info buttons */}
+      {v.vehicle && (
       <button
         className="topbar-pill topbar-hide-mobile"
         style={infoButtonStyle}
@@ -358,9 +485,10 @@ export function TopBar({ metMs, telemetry, dsn, timeline, connected, reconnectin
       >
         {t("topbar.vehicle")}
       </button>
+      )}
 
       {/* Next event countdown */}
-      {nextMilestone && countdownMs !== null && (
+      {v.nextEvent && !hideNextEvent && nextMilestone && countdownMs !== null && (
         <div className="topbar-pill" style={{ ...pillStyle, gap: 8, marginLeft: "auto", borderColor: "rgba(255,140,0,0.3)" }}>
           <span style={labelStyle}>Next</span>
           <span

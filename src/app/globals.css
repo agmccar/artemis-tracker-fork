@@ -48,6 +48,9 @@
   --status-warning: var(--accent-orange);
   --status-critical: var(--accent-red);
   --status-offline: var(--text-dim);
+
+  /* Dashboard main grid: three equal columns (1fr 1fr 1fr; minmax(0,…) keeps tracks equal when content overflows) */
+  --dashboard-grid-columns: repeat(3, minmax(0, 1fr));
 }
 
 /* ── Reset & Base ── */
@@ -73,8 +76,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-#__next,
-main {
+#__next {
   height: 100%;
 }
 
@@ -83,7 +85,7 @@ main {
   display: grid;
   width: 100%;
   height: 100vh;
-  grid-template-columns: 35fr 40fr 25fr;
+  grid-template-columns: var(--dashboard-grid-columns);
   grid-template-rows: 48px auto 1fr 36px;
   grid-template-areas:
     "topbar   topbar   topbar"
@@ -94,16 +96,93 @@ main {
   overflow: hidden;
 }
 
+/* ── Re-Entry Mode Theme ── */
+.dashboard-grid.reentry-mode {
+  --accent-cyan: #00d4e8;
+  --accent-warm: #ff8866;
+}
+.dashboard-grid.reentry-mode .panel-header-title::after {
+  content: " ◉";
+  color: #ff6644;
+  animation: reentry-pulse 2s ease-in-out infinite;
+  font-size: 0.85em;
+}
+@keyframes reentry-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+@keyframes reentry-blackout-pulse {
+  0%, 100% { background: rgba(20, 0, 0, 0.94); }
+  50% { background: rgba(40, 5, 5, 0.94); }
+}
+@keyframes reentry-signal-in {
+  0% { opacity: 0; transform: scale(0.96); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes recovery-stage-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 229, 255, 0.5); }
+  50% { box-shadow: 0 0 0 6px rgba(0, 229, 255, 0); }
+}
+
+/* ── Override mode ── */
+/* Applied to .dashboard-grid when the admin toggles the internal flag.
+   Desaturates the entire dashboard and kills all celebratory animations. */
+.dashboard-grid.state-c-mode {
+  filter: grayscale(0.85) brightness(0.85);
+  transition: filter 2s ease-out;
+}
+.dashboard-grid.state-c-mode .panel-header-title::after {
+  display: none !important;
+  animation: none !important;
+}
+.dashboard-grid.state-c-mode * {
+  animation-play-state: paused !important;
+}
+.dashboard-grid.state-c-mode [class*="pulse"],
+.dashboard-grid.state-c-mode [style*="animation"] {
+  animation: none !important;
+}
+
+/* ── Recovery Ship Map Labels ── */
+.recovery-map-label,
+.recovery-map-label-target,
+.recovery-map-label-ship {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  font-family: "JetBrains Mono", monospace !important;
+  font-size: 9px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  padding: 0 !important;
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000;
+  color: #c0cad0 !important;
+  white-space: nowrap !important;
+}
+.recovery-map-label-target {
+  color: #ff8866 !important;
+}
+.recovery-map-label-ship {
+  color: #00e5ff !important;
+}
+.recovery-map-label::before,
+.recovery-map-label-target::before,
+.recovery-map-label-ship::before {
+  display: none !important;
+}
+
 .dashboard-topbar {
   grid-area: topbar;
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-panel);
   z-index: 10;
+  display: flex;
+  flex-direction: column;
 }
 
 .dashboard-timeline {
   grid-area: timeline;
-  padding: 4px 4px 0;
+  padding: 2px 2px 0;
   background: var(--bg-primary);
   overflow: hidden;
 }
@@ -113,7 +192,8 @@ main {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 4px 2px 4px 4px;
+  padding: 2px 1px 2px 2px;
+  min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
   background: var(--bg-primary);
@@ -124,7 +204,8 @@ main {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 4px 2px;
+  padding: 2px 1px;
+  min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
   background: var(--bg-primary);
@@ -135,7 +216,8 @@ main {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 4px 4px 4px 2px;
+  padding: 2px 2px 2px 1px;
+  min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
   background: var(--bg-primary);
@@ -162,10 +244,10 @@ main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  padding: 4px 8px;
   background: var(--bg-panel-header);
   border-bottom: 1px solid var(--border-panel);
-  min-height: 30px;
+  min-height: 28px;
   flex-shrink: 0;
 }
 
@@ -192,7 +274,7 @@ main {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 8px 10px;
+  padding: 5px 7px;
 }
 
 .panel-body::-webkit-scrollbar {
@@ -452,39 +534,8 @@ input[type="range"].sim-scrubber::-moz-range-thumb {
   }
 }
 
-/* ── Responsive Layout ── */
-@media (max-width: 1024px) {
-  .dashboard-grid {
-    grid-template-columns: 1fr 1fr;
-    grid-template-areas:
-      "topbar topbar"
-      "timeline timeline"
-      "left center"
-      "right right"
-      "bottombar bottombar";
-  }
-  .dashboard-right { overflow-y: auto; }
-}
-
+/* ── Responsive Layout (three-column grid at all widths; columns stay scrollable) ── */
 @media (max-width: 768px) {
-  .dashboard-grid {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto auto auto auto auto;
-    grid-template-areas:
-      "topbar"
-      "timeline"
-      "left"
-      "center"
-      "right"
-      "bottombar";
-    height: auto;
-    min-height: 100vh;
-    overflow-y: auto;
-  }
-  html, body { overflow: auto; }
-  .dashboard-left, .dashboard-center, .dashboard-right {
-    overflow-y: visible;
-  }
   .dashboard-topbar {
     flex-wrap: wrap;
     min-height: auto !important;
@@ -505,7 +556,7 @@ input[type="range"].sim-scrubber::-moz-range-thumb {
     margin: 2px;
   }
   .panel-body {
-    padding: 6px 8px;
+    padding: 4px 6px;
   }
   .topbar-inner {
     flex-wrap: wrap;
@@ -515,11 +566,15 @@ input[type="range"].sim-scrubber::-moz-range-thumb {
     padding: 2px 6px !important;
     height: 26px !important;
   }
+  .topbar-inner .topbar-pill.topbar-met-dual {
+    height: 32px !important;
+    padding: 0 6px !important;
+  }
   .topbar-inner .topbar-hide-mobile {
     display: none !important;
   }
-  /* Stack orbit map and telemetry vertically */
-  .dashboard-left .panel:first-child {
+  /* Orbit map height when placed in left column */
+  .dashboard-left [data-panel-id="orbitMap"] .panel {
     min-height: 250px;
     max-height: 300px;
   }
@@ -531,7 +586,7 @@ input[type="range"].sim-scrubber::-moz-range-thumb {
     padding: 4px 6px !important;
   }
   .panel-header {
-    padding: 4px 8px;
+    padding: 3px 6px;
     min-height: 26px;
   }
   .panel-header-title {
@@ -540,7 +595,7 @@ input[type="range"].sim-scrubber::-moz-range-thumb {
   .telem-value {
     font-size: 12px;
   }
-  .dashboard-left .panel:first-child {
+  .dashboard-left [data-panel-id="orbitMap"] .panel {
     min-height: 200px;
     max-height: 250px;
   }

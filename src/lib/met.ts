@@ -19,7 +19,7 @@ export function formatMet(metMs: number): string {
 
   const formatted =
     String(days).padStart(3, "0") +
-    ":" +
+    "/" +
     String(hours).padStart(2, "0") +
     ":" +
     String(minutes).padStart(2, "0") +
@@ -27,6 +27,27 @@ export function formatMet(metMs: number): string {
     String(seconds).padStart(2, "0");
 
   return negative ? `-${formatted}` : formatted;
+}
+
+/** UTC wall clock as DDD/HH:MM:SS (DDD = day of year, 001–366). */
+export function formatUtcDoyClock(metMs: number): string {
+  const t = LAUNCH_TIME_MS + metMs;
+  const d = new Date(t);
+  const y = d.getUTCFullYear();
+  const start = Date.UTC(y, 0, 1);
+  const doy = Math.floor((t - start) / 86400000) + 1;
+  const h = d.getUTCHours();
+  const min = d.getUTCMinutes();
+  const s = d.getUTCSeconds();
+  return (
+    String(doy).padStart(3, "0") +
+    "/" +
+    String(h).padStart(2, "0") +
+    ":" +
+    String(min).padStart(2, "0") +
+    ":" +
+    String(s).padStart(2, "0")
+  );
 }
 
 export function getCurrentMetMs(): number {

@@ -1,4 +1,5 @@
 "use client";
+import { useState, useEffect } from "react";
 import { PanelFrame } from "@/components/shared/PanelFrame";
 import { useLocale } from "@/context/LocaleContext";
 
@@ -6,20 +7,45 @@ interface DeltaVPanelProps {
   metMs: number;
 }
 
-const BURNS = [
+interface Burn {
+  name: string;
+  metHours: number;
+  dv: number;
+  status: string;
+}
+
+const DEFAULT_BURNS: Burn[] = [
   { name: "PRM", metHours: 0.82, dv: 2.6, status: "executed" },
   { name: "ARB", metHours: 1.79, dv: 140, status: "executed" },
   { name: "TLI", metHours: 25.23, dv: 3180, status: "executed" },
   { name: "OTC-1", metHours: 49, dv: 0, status: "cancelled" },
   { name: "OTC-2", metHours: 73, dv: 0, status: "cancelled" },
   { name: "OTC-3", metHours: 100, dv: 3, status: "executed" },
-  { name: "RTC-1", metHours: 147, dv: 10, status: "planned" },
-  { name: "RTC-2", metHours: 196, dv: 2, status: "planned" },
+  { name: "RTC-1", metHours: 147, dv: 0.4, status: "executed" },
+  { name: "RTC-2", metHours: 196.3, dv: 1.6, status: "executed" },
   { name: "CM Raise", metHours: 217, dv: 5, status: "planned" },
-] as const;
+];
 
 // TLI is provided by ICPS — Orion's own delta-v budget is for post-TLI maneuvers only
-const TOTAL_BUDGET = 1230; // m/s — Orion ESM total usable delta-v
+
+// ── ESM Propellant & Δv from Tsiolkovsky ──────────────────────────────────
+// Source: NASA press conference post-RTC-1 (2026-04-08)
+const PROPELLANT_TOTAL_LBS = 7248;     // lbs loaded for Artemis II
+const PROPELLANT_CONSUMED_LBS = 2964;  // lbs consumed (all burns + RCS station-keeping)
+const PROPELLANT_REMAINING_LBS = 4284; // lbs remaining
+
+// Tsiolkovsky: Δv = Isp × g₀ × ln(m_wet / m_dry)
+const LBS_TO_KG = 0.453592;
+const ESM_ISP = 316;                   // seconds — OMS-E main engine
+const G0 = 9.80665;                    // m/s²
+// Orion dry mass (public estimates): CM ~10,400 kg + ESM structure ~6,185 kg + crew/consumables ~350 kg
+const DRY_MASS_KG = 16935;
+
+const propellantTotalKg = PROPELLANT_TOTAL_LBS * LBS_TO_KG;
+const propellantRemainingKg = PROPELLANT_REMAINING_LBS * LBS_TO_KG;
+const MISSION_BUDGET_DV = ESM_ISP * G0 * Math.log((DRY_MASS_KG + propellantTotalKg) / DRY_MASS_KG);
+const REMAINING_DV = ESM_ISP * G0 * Math.log((DRY_MASS_KG + propellantRemainingKg) / DRY_MASS_KG);
+const USED_DV = MISSION_BUDGET_DV - REMAINING_DV;
 
 const STATUS_COLORS: Record<string, string> = {
   executed: "var(--accent-cyan)",
@@ -36,22 +62,37 @@ const STATUS_BG: Record<string, string> = {
 export function DeltaVPanel({ metMs }: DeltaVPanelProps) {
   const { t } = useLocale();
 
+  // Fetch runtime overrides from admin API and merge with defaults
+  const [burns, setBurns] = useState<Burn[]>(DEFAULT_BURNS);
+  useEffect(() => {
+    fetch("/api/admin/burns")
+      .then((r) => r.json())
+      .then((data) => {
+        if (!data.overrides || data.overrides.length === 0) return;
+        setBurns(DEFAULT_BURNS.map((b) => {
+          const override = data.overrides.find((o: { name: string }) => o.name === b.name);
+          if (!override) return b;
+          return {
+            ...b,
+            status: override.status ?? b.status,
+            dv: override.dv != null ? override.dv : b.dv,
+          };
+        }));
+      })
+      .catch(() => { /* use defaults */ });
+  }, []);
+
   // Cumulative Δ-v since PRM — includes ICPS burns (PRM, ARB, TLI) for context
-  const totalUsed = BURNS.filter(
+  const totalUsed = burns.filter(
     (b) => b.status === "executed" && metMs >= b.metHours * 3600000
   ).reduce((sum, b) => sum + b.dv, 0);
 
-  // Orion ESM budget only applies to post-TLI maneuvers
-  const esmUsed = BURNS.filter(
-    (b) =>
-      b.metHours > 25.3 &&
-      b.status === "executed" &&
-      metMs >= b.metHours * 3600000
-  ).reduce((sum, b) => sum + b.dv, 0);
-
-  const remaining = TOTAL_BUDGET - esmUsed;
-  const usedPercent = Math.min(100, Math.max(0, (esmUsed / TOTAL_BUDGET) * 100));
+  // ESM budget from Tsiolkovsky + NASA propellant data (includes RCS station-keeping)
+  const esmUsed = USED_DV;
+  const remaining = REMAINING_DV;
+  const usedPercent = Math.min(100, Math.max(0, (esmUsed / MISSION_BUDGET_DV) * 100));
   const isOverBudget = remaining < 0;
+  const fuelPercent = (PROPELLANT_CONSUMED_LBS / PROPELLANT_TOTAL_LBS) * 100;
 
   return (
     <PanelFrame title={t("deltaV.title")} icon="🚀" accentColor="var(--accent-cyan)">
@@ -123,7 +164,7 @@ export function DeltaVPanel({ metMs }: DeltaVPanelProps) {
               marginBottom: 2,
             }}
           >
-            {t("deltaV.sincePRM")}
+            {t("deltaV.propellant")}
           </div>
           <div
             style={{
@@ -133,9 +174,9 @@ export function DeltaVPanel({ metMs }: DeltaVPanelProps) {
               fontFamily: "var(--font-mono)",
             }}
           >
-            {totalUsed.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} <span style={{ fontSize: 10, fontWeight: 400, color: "var(--text-dim)" }}>m/s</span>
+            {PROPELLANT_REMAINING_LBS.toLocaleString()} <span style={{ fontSize: 10, fontWeight: 400, color: "var(--text-dim)" }}>lbs</span>
           </div>
-          <div style={{ fontSize: 8, color: "var(--text-dim)", marginTop: 1 }}>{t("deltaV.inclICPS")}</div>
+          <div style={{ fontSize: 8, color: "var(--text-dim)", marginTop: 1 }}>{fuelPercent.toFixed(1)}% {t("deltaV.consumed")}</div>
         </div>
       </div>
 
@@ -182,13 +223,13 @@ export function DeltaVPanel({ metMs }: DeltaVPanelProps) {
           }}
         >
           <span>0</span>
-          <span>{TOTAL_BUDGET} m/s</span>
+          <span>{Math.round(MISSION_BUDGET_DV)} m/s</span>
         </div>
       </div>
 
       {/* Burns table */}
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {BURNS.map((burn) => {
+        {burns.map((burn) => {
           const isPast = metMs >= burn.metHours * 3600000;
           const isPostTli = burn.metHours > 25.3;
           const statusColor = STATUS_COLORS[burn.status] ?? "var(--text-dim)";
